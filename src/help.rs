@@ -297,7 +297,7 @@ pub fn open(ctx: &egui::Context, key: &str) {
 /// Round "i" mark that opens the explanation screen for `key`.
 pub fn mark(ui: &mut egui::Ui, key: &str) -> egui::Response {
     let (r, resp) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::click());
-    let col = if resp.hovered() { MUTED } else { TEXT };
+    let col = if resp.hovered() { MUTED() } else { TEXT() };
     let p = ui.painter();
     p.circle_stroke(r.center(), 10.0, Stroke::new(1.4_f32, col));
     p.text(r.center() + vec2(0.0, 0.5), Align2::CENTER_CENTER, "i", FontId::new(13.0, bold()), col);
@@ -316,13 +316,13 @@ pub fn show(ctx: &egui::Context) {
     let w = (ctx.screen_rect().width() - if phone { 40.0 } else { 120.0 }).clamp(260.0, 560.0);
     let mut close = false;
     let modal = egui::Modal::new(egui::Id::new("help_modal"))
-        .frame(egui::Frame::new().fill(CARD).corner_radius(16.0).inner_margin(egui::Margin::same(if phone { 18 } else { 26 })))
+        .frame(egui::Frame::new().fill(CARD()).corner_radius(16.0).inner_margin(egui::Margin::same(if phone { 18 } else { 26 })))
         .show(ctx, |ui| {
             ui.set_width(w);
             ui.horizontal(|ui| {
                 let (r, _) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());
                 ui.painter().circle_filled(r.center(), 13.0, AMBER);
-                ui.painter().text(r.center() + vec2(0.0, 0.5), Align2::CENTER_CENTER, "i", FontId::new(16.0, bold()), TEXT);
+                ui.painter().text(r.center() + vec2(0.0, 0.5), Align2::CENTER_CENTER, "i", FontId::new(16.0, bold()), ON_AMBER);
                 ui.label(title(t.title, if phone { 21.0 } else { 24.0 }));
             });
             ui.add_space(10.0);

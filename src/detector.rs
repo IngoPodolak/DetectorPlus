@@ -710,10 +710,10 @@ impl DetectorTool {
                 ui.set_width(380.0);
                 ui.vertical_centered(|ui| {
                     let (r, _) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::hover());
-                    ui.painter().circle_filled(r.center(), 20.0, CARD_HI);
+                    ui.painter().circle_filled(r.center(), 20.0, CARD_HI());
                     graphics::lock(ui.painter(), r.center(), AMBER);
                     ui.label(title("Melder entsperren", 24.0));
-                    ui.label(RichText::new(format!("{name} ist mit einem PIN-Code geschützt.")).color(MUTED));
+                    ui.label(RichText::new(format!("{name} ist mit einem PIN-Code geschützt.")).color(MUTED()));
                     ui.add_space(8.0);
                     let r = ui.add(egui::TextEdit::singleline(&mut self.pin_input).hint_text("Vierstelliger PIN-Code").password(true).desired_width(180.0).horizontal_align(egui::Align::Center));
                     self.pin_input.retain(|c| c.is_ascii_digit());
@@ -969,10 +969,10 @@ impl DetectorTool {
         others.sort_by_key(|f| -(f.rssi.unwrap_or(-127) as i32));
         ui.add_space(10.0);
         ui.label(title(format!("Weitere Bluetooth®-Geräte in Reichweite ({})", others.len()), title_size(ui, 20.0)));
-        ui.label(RichText::new("Geräte, die nicht als Melder erkannt werden. Niko-Geräte (Adresse 10:B9:F7…) sind markiert.").color(MUTED));
+        ui.label(RichText::new("Geräte, die nicht als Melder erkannt werden. Niko-Geräte (Adresse 10:B9:F7…) sind markiert.").color(MUTED()));
         ui.add_space(6.0);
         if others.is_empty() {
-            ui.label(RichText::new("Keine weiteren Geräte gefunden.").color(MUTED));
+            ui.label(RichText::new("Keine weiteren Geräte gefunden.").color(MUTED()));
         }
         for f in others {
             let niko = f.address.to_uppercase().starts_with("10:B9:F7") || f.manufacturer.iter().any(|(_, d)| d.windows(3).any(|w| w == [0x10, 0xB9, 0xF7]));
@@ -980,22 +980,22 @@ impl DetectorTool {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
                     let (r, _) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::hover());
-                    graphics::detector_line_icon(ui.painter(), r.center(), if niko { AMBER_TEXT } else { MUTED }, f.rssi.unwrap_or(-90) as i32);
+                    graphics::detector_line_icon(ui.painter(), r.center(), if niko { AMBER_TEXT() } else { MUTED() }, f.rssi.unwrap_or(-90) as i32);
                     ui.vertical(|ui| {
-                        ui.label(RichText::new(if f.name.is_empty() { "(ohne Namen)" } else { f.name.as_str() }).size(17.0).color(TEXT));
-                        ui.label(RichText::new(format!("{} · {} dBm", f.address, f.rssi.unwrap_or(0))).color(MUTED));
+                        ui.label(RichText::new(if f.name.is_empty() { "(ohne Namen)" } else { f.name.as_str() }).size(17.0).color(TEXT()));
+                        ui.label(RichText::new(format!("{} · {} dBm", f.address, f.rssi.unwrap_or(0))).color(MUTED()));
                         if niko {
-                            ui.label(RichText::new("Niko-Gerät – Werbedaten nicht als Melder erkannt").color(AMBER_TEXT));
+                            ui.label(RichText::new("Niko-Gerät – Werbedaten nicht als Melder erkannt").color(AMBER_TEXT()));
                         }
                         for (cid, d) in f.manufacturer.iter().take(2) {
                             let hex: Vec<String> = d.iter().take(26).map(|b| format!("{b:02X}")).collect();
-                            ui.add(egui::Label::new(RichText::new(format!("Hersteller 0x{cid:04X}: {}{}", hex.join(" "), if d.len() > 26 { " …" } else { "" })).monospace().small().color(MUTED)).wrap());
+                            ui.add(egui::Label::new(RichText::new(format!("Hersteller 0x{cid:04X}: {}{}", hex.join(" "), if d.len() > 26 { " …" } else { "" })).monospace().small().color(MUTED())).wrap());
                         }
                         if !f.services.is_empty() {
-                            ui.label(RichText::new(format!("{} Dienst(e)", f.services.len())).small().color(MUTED));
+                            ui.label(RichText::new(format!("{} Dienst(e)", f.services.len())).small().color(MUTED()));
                         }
                         let busy = self.real_busy.is_some();
-                        if ui.add_enabled(!busy, egui::Button::new(RichText::new("Verbinden").size(15.0)).fill(CARD_HI).corner_radius(18.0).min_size(vec2(130.0, 34.0))).on_hover_text("Mit dem oben gewählten Melder-Typ verbinden").clicked() {
+                        if ui.add_enabled(!busy, egui::Button::new(RichText::new("Verbinden").size(15.0)).fill(CARD_HI()).corner_radius(18.0).min_size(vec2(130.0, 34.0))).on_hover_text("Mit dem oben gewählten Melder-Typ verbinden").clicked() {
                             let mac = crate::niko::advert_of(&f.name, &f.manufacturer).map(|a| a.mac).filter(|m| !m.is_empty()).unwrap_or(f.address.clone());
                             // known short ID in the advertisement: preselect that type
                             if let Some(a) = crate::niko::advert_of(&f.name, &f.manufacturer) {
@@ -1022,13 +1022,13 @@ impl DetectorTool {
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.label(title("Mit Gerät verbinden (MAC-Adresse)", title_size(ui, 20.0)));
-            ui.label(RichText::new("Für Melder, die nicht in der Liste erscheinen: MAC-Adresse eingeben oder unten bei einem Gerät „Verbinden“ wählen, dann den Melder-Typ angeben.").color(MUTED));
+            ui.label(RichText::new("Für Melder, die nicht in der Liste erscheinen: MAC-Adresse eingeben oder unten bei einem Gerät „Verbinden“ wählen, dann den Melder-Typ angeben.").color(MUTED()));
             ui.add_space(6.0);
             let field_w = |ui: &egui::Ui, max: f32| ui.available_width().clamp(100.0, max);
             ui.horizontal(|ui| {
                 crate::widgets::form_label(ui, "MAC-Adresse");
                 let w = field_w(ui, 240.0);
-                ui.add(egui::TextEdit::singleline(&mut self.manual_mac).hint_text("10:B9:F7:14:F7:60").background_color(CARD_HI).desired_width(w));
+                ui.add(egui::TextEdit::singleline(&mut self.manual_mac).hint_text("10:B9:F7:14:F7:60").background_color(CARD_HI()).desired_width(w));
             });
             ui.horizontal(|ui| {
                 crate::widgets::form_label(ui, "Melder-Typ");
@@ -1043,7 +1043,7 @@ impl DetectorTool {
             ui.horizontal(|ui| {
                 crate::widgets::form_label(ui, "PIN (falls gesetzt)");
                 let w = field_w(ui, 140.0);
-                ui.add(egui::TextEdit::singleline(&mut self.manual_pin).hint_text("ohne PIN").password(true).background_color(CARD_HI).desired_width(w));
+                ui.add(egui::TextEdit::singleline(&mut self.manual_pin).hint_text("ohne PIN").password(true).background_color(CARD_HI()).desired_width(w));
                 self.manual_pin.retain(|c| c.is_ascii_digit());
                 self.manual_pin.truncate(4);
             });
@@ -1063,7 +1063,7 @@ impl DetectorTool {
             if let Some(p) = &self.pending_mac {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label(RichText::new(format!("Warte, bis {p} in Reichweite gefunden wird …")).color(AMBER_TEXT));
+                    ui.label(RichText::new(format!("Warte, bis {p} in Reichweite gefunden wird …")).color(AMBER_TEXT()));
                 });
             }
         });
@@ -1114,9 +1114,9 @@ impl DetectorTool {
         ui.horizontal_wrapped(|ui| {
             if let Some(b) = &busy {
                 ui.spinner();
-                ui.label(RichText::new(b).color(AMBER_TEXT));
+                ui.label(RichText::new(b).color(AMBER_TEXT()));
             } else {
-                ui.label(RichText::new(&self.real_status).color(MUTED));
+                ui.label(RichText::new(&self.real_status).color(MUTED()));
             }
             ui.add_space(12.0);
             ui.checkbox(&mut self.show_unknown, "Unbekannte Geräte zeigen");
@@ -1138,7 +1138,7 @@ impl DetectorTool {
         let order = &self.real_order;
         list.sort_by_key(|(f, _, _)| order.iter().position(|k| *k == format!("{:?}", f.id)).unwrap_or(usize::MAX));
         if list.is_empty() {
-            ui.label(RichText::new("Noch kein Bluetooth®-Melder gefunden. Der Melder muss eingeschaltet und in Reichweite sein.").color(MUTED));
+            ui.label(RichText::new("Noch kein Bluetooth®-Melder gefunden. Der Melder muss eingeschaltet und in Reichweite sein.").color(MUTED()));
         }
         let mut connect = None;
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -1153,31 +1153,31 @@ impl DetectorTool {
                 if lift > 0.0 {
                     p.rect_filled(rect.translate(vec2(0.0, 3.0 * lift)).expand(1.0), 15.0, Color32::from_black_alpha((22.0 * lift) as u8));
                 }
-                p.rect_filled(rect, 14.0, if sel { AMBER } else { CARD.lerp_to_gamma(Color32::from_rgb(0xfb, 0xfb, 0xfb), lift) });
+                p.rect_filled(rect, 14.0, if sel { AMBER } else { CARD().lerp_to_gamma(CARD_HOVER(), lift) });
                 if sel {
                     // a light runs around the chosen detector
                     let phase = (ui.input(|inp| inp.time) * 0.28).fract() as f32;
-                    graphics::running_frame(p, rect.shrink(1.5), 13.0, phase, TEXT);
+                    graphics::running_frame(p, rect.shrink(1.5), 13.0, phase, ON_AMBER);
                 }
                 let rssi = self.real_rssi.get(&key).map(|v| v.round() as i32).unwrap_or(f.rssi.unwrap_or(-80) as i32);
-                graphics::detector_line_icon(p, rect.left_top() + vec2(g.icon_x, 46.0), TEXT, rssi);
+                graphics::detector_line_icon(p, rect.left_top() + vec2(g.icon_x, 46.0), if sel { ON_AMBER } else { TEXT() }, rssi);
                 let tx = rect.left() + g.text_x;
                 let (t1, t2) = match m {
                     Some(m) => (m.list_label(), if a.name.is_empty() { m.article.to_string() } else { format!("{} · {}", a.name, m.article) }),
                     None => ("Melder im Bootloader".to_string(), "Bitte über „Firmware-Update“ fertig aktualisieren".to_string()),
                 };
-                p.text(pos2(tx, rect.top() + 26.0), Align2::LEFT_TOP, t1, FontId::proportional(g.f1), TEXT);
-                p.text(pos2(tx, rect.top() + 56.0), Align2::LEFT_TOP, t2, FontId::proportional(g.f2), if sel { TEXT } else { MUTED });
+                p.text(pos2(tx, rect.top() + 26.0), Align2::LEFT_TOP, t1, FontId::proportional(g.f1), if sel { ON_AMBER } else { TEXT() });
+                p.text(pos2(tx, rect.top() + 56.0), Align2::LEFT_TOP, t2, FontId::proportional(g.f2), if sel { ON_AMBER } else { MUTED() });
                 let mac = if a.mac.is_empty() { f.address.clone() } else { a.mac.clone() };
-                p.text(pos2(tx, rect.top() + 80.0), Align2::LEFT_TOP, format!("{mac} · {rssi} dBm"), FontId::proportional(g.f2), if sel { TEXT } else { MUTED });
+                p.text(pos2(tx, rect.top() + 80.0), Align2::LEFT_TOP, format!("{mac} · {rssi} dBm"), FontId::proportional(g.f2), if sel { ON_AMBER } else { MUTED() });
                 if a.locked {
-                    graphics::lock(p, pos2(rect.right() - 30.0, rect.top() + 30.0), if sel { TEXT } else { MUTED });
+                    graphics::lock(p, pos2(rect.right() - 30.0, rect.top() + 30.0), if sel { ON_AMBER } else { MUTED() });
                 }
                 if sel && m.is_some() && busy.is_none() {
                     let br = egui::Rect::from_min_size(pos2(rect.right() - 170.0, rect.bottom() - 60.0), vec2(150.0, 44.0));
                     let bresp = ui.interact(br, ui.id().with(("rconnect", &key)), Sense::click());
-                    p.rect_filled(br, 22.0, if bresp.hovered() { Color32::from_rgb(0xf6, 0xf6, 0xf6) } else { Color32::WHITE });
-                    p.text(br.center(), Align2::CENTER_CENTER, "Verbinden", FontId::proportional(16.0), TEXT);
+                    p.rect_filled(br, 22.0, if bresp.hovered() { CARD_PRESS() } else { CARD() });
+                    p.text(br.center(), Align2::CENTER_CENTER, "Verbinden", FontId::proportional(16.0), TEXT());
                     if bresp.clicked() {
                         connect = Some((f.clone(), a.clone(), m.clone().unwrap()));
                     }
@@ -1254,30 +1254,30 @@ impl DetectorTool {
                 if lift > 0.0 {
                     p.rect_filled(rect.translate(vec2(0.0, 3.0 * lift)).expand(1.0), 15.0, Color32::from_black_alpha((22.0 * lift) as u8));
                 }
-                let fill = if sel { AMBER } else { CARD.lerp_to_gamma(Color32::from_rgb(0xfb, 0xfb, 0xfb), lift) };
+                let fill = if sel { AMBER } else { CARD().lerp_to_gamma(CARD_HOVER(), lift) };
                 p.rect_filled(rect, 14.0, fill);
                 if sel {
                     // a light runs around the chosen detector while its LED is on
                     let phase = (ui.input(|inp| inp.time) * 0.28).fract() as f32;
-                    graphics::running_frame(p, rect.shrink(1.5), 13.0, phase, TEXT);
+                    graphics::running_frame(p, rect.shrink(1.5), 13.0, phase, ON_AMBER);
                 }
-                graphics::detector_line_icon(p, rect.left_top() + vec2(g.icon_x, 46.0), TEXT, d.rssi);
+                graphics::detector_line_icon(p, rect.left_top() + vec2(g.icon_x, 46.0), if sel { ON_AMBER } else { TEXT() }, d.rssi);
                 if sel {
                     p.circle_filled(rect.left_top() + vec2(g.icon_x + 22.0, 24.0), 5.0, GREEN);
                 }
                 let tx = rect.left() + g.text_x;
-                p.text(pos2(tx, rect.top() + 26.0), Align2::LEFT_TOP, d.model.list_label(), FontId::proportional(g.f1), TEXT);
-                p.text(pos2(tx, rect.top() + 56.0), Align2::LEFT_TOP, &d.edit.name, FontId::proportional(g.f2), if sel { TEXT } else { MUTED });
+                p.text(pos2(tx, rect.top() + 26.0), Align2::LEFT_TOP, d.model.list_label(), FontId::proportional(g.f1), if sel { ON_AMBER } else { TEXT() });
+                p.text(pos2(tx, rect.top() + 56.0), Align2::LEFT_TOP, &d.edit.name, FontId::proportional(g.f2), if sel { ON_AMBER } else { MUTED() });
                 let third = if sel { "Die LED des Melders leuchtet grün".to_string() } else { d.mac.clone() };
-                p.text(pos2(tx, rect.top() + 80.0), Align2::LEFT_TOP, third, FontId::proportional(g.f2), if sel { TEXT } else { MUTED });
+                p.text(pos2(tx, rect.top() + 80.0), Align2::LEFT_TOP, third, FontId::proportional(g.f2), if sel { ON_AMBER } else { MUTED() });
                 if d.saved.pin.is_some() {
-                    graphics::lock(p, pos2(rect.right() - 30.0, rect.top() + 30.0), if sel { TEXT } else { MUTED });
+                    graphics::lock(p, pos2(rect.right() - 30.0, rect.top() + 30.0), if sel { ON_AMBER } else { MUTED() });
                 }
                 if sel {
                     let br = egui::Rect::from_min_size(pos2(rect.right() - 170.0, rect.bottom() - 60.0), vec2(150.0, 44.0));
                     let bresp = ui.interact(br, ui.id().with(("connect", i)), Sense::click());
-                    p.rect_filled(br, 22.0, if bresp.hovered() { Color32::from_rgb(0xf6, 0xf6, 0xf6) } else { Color32::WHITE });
-                    p.text(br.center(), Align2::CENTER_CENTER, "Verbinden", FontId::proportional(16.0), TEXT);
+                    p.rect_filled(br, 22.0, if bresp.hovered() { CARD_PRESS() } else { CARD() });
+                    p.text(br.center(), Align2::CENTER_CENTER, "Verbinden", FontId::proportional(16.0), TEXT());
                     if bresp.clicked() {
                         open = Some(i);
                     }
@@ -1356,18 +1356,18 @@ impl DetectorTool {
         let phone = compact(ui);
         ui.horizontal(|ui| {
             let (r, resp) = ui.allocate_exact_size(vec2(36.0, 40.0), Sense::click());
-            graphics::chevron(ui.painter(), r.center(), if resp.hovered() { MUTED } else { TEXT }, true);
+            graphics::chevron(ui.painter(), r.center(), if resp.hovered() { MUTED() } else { TEXT() }, true);
             if resp.on_hover_text("Zurück").clicked() {
                 self.name_prompt = false;
             }
         });
         ui.add_space(if phone { 4.0 } else { 14.0 });
-        ui.label(RichText::new(self.devices[i].model.list_label()).size(if phone { 14.0 } else { 17.0 }).color(crate::widgets::LIGHT_GREY));
+        ui.label(RichText::new(self.devices[i].model.list_label()).size(if phone { 14.0 } else { 17.0 }).color(crate::widgets::LIGHT_GREY()));
         ui.add_space(4.0);
         ui.label(title("Meldernamen zuweisen", title_size(ui, 30.0)));
         ui.add_space(16.0);
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Meldername").size(15.0).color(crate::widgets::GREY_TEXT));
+            ui.label(RichText::new("Meldername").size(15.0).color(crate::widgets::GREY_TEXT()));
             crate::help::mark(ui, "general");
         });
         let w = ui.available_width().min(520.0);
@@ -1380,14 +1380,14 @@ impl DetectorTool {
         let enter = r.lost_focus() && ui.input(|inp| inp.key_pressed(egui::Key::Enter));
         ui.horizontal(|ui| {
             let bw = ((ui.available_width() - 16.0) / 2.0).min(240.0);
-            let skip = egui::Button::new(RichText::new("Überspringen").size(17.0)).fill(Color32::WHITE).stroke(egui::Stroke::new(1.0_f32, TEXT)).corner_radius(26.0).min_size(vec2(bw, 52.0));
+            let skip = egui::Button::new(RichText::new("Überspringen").size(17.0)).fill(CARD()).stroke(egui::Stroke::new(1.0_f32, TEXT())).corner_radius(26.0).min_size(vec2(bw, 52.0));
             if ui.add(skip).clicked() {
                 self.devices[i].edit.name.clear();
                 self.name_prompt = false;
             }
             ui.add_space(8.0);
             let ok = !self.devices[i].edit.name.trim().is_empty();
-            let save = egui::Button::new(RichText::new("Speichern").size(17.0).color(if ok { TEXT } else { MUTED })).fill(if ok { AMBER } else { CARD_HI }).corner_radius(26.0).min_size(vec2(bw, 52.0));
+            let save = egui::Button::new(RichText::new("Speichern").size(17.0).color(if ok { ON_AMBER } else { MUTED() })).fill(if ok { AMBER } else { CARD_HI() }).corner_radius(26.0).min_size(vec2(bw, 52.0));
             if ui.add_enabled(ok, save).clicked() || (enter && ok) {
                 self.name_prompt = false;
             }
@@ -1402,10 +1402,10 @@ impl DetectorTool {
                 ui.set_width(360.0);
                 ui.vertical_centered(|ui| {
                     let (r, _) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::hover());
-                    ui.painter().circle_filled(r.center(), 20.0, CARD_HI);
+                    ui.painter().circle_filled(r.center(), 20.0, CARD_HI());
                     graphics::lock(ui.painter(), r.center(), AMBER);
                     ui.heading("Melder entsperren");
-                    ui.label(RichText::new(format!("{} ist mit einem PIN-Code geschützt.", self.devices[i].saved.name)).color(MUTED));
+                    ui.label(RichText::new(format!("{} ist mit einem PIN-Code geschützt.", self.devices[i].saved.name)).color(MUTED()));
                     ui.add_space(8.0);
                     let r = ui.add(egui::TextEdit::singleline(&mut self.pin_input).hint_text("Vierstelliger PIN-Code").password(true).desired_width(180.0).horizontal_align(egui::Align::Center));
                     self.pin_input.retain(|c| c.is_ascii_digit());
@@ -1413,14 +1413,14 @@ impl DetectorTool {
                     if self.pin_error {
                         ui.label(RichText::new("Falscher PIN-Code").color(CORAL));
                     }
-                    ui.label(RichText::new("Demo: PIN 0000").small().color(MUTED));
+                    ui.label(RichText::new("Demo: PIN 0000").small().color(MUTED()));
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
                         if ui.button("Abbrechen").clicked() {
                             self.screen = Screen::Scan;
                         }
                         let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                        if ui.add_enabled(self.pin_input.len() == 4, egui::Button::new(RichText::new("Entsperren").strong()).fill(MINT_DARK)).clicked() || (enter && self.pin_input.len() == 4) {
+                        if ui.add_enabled(self.pin_input.len() == 4, egui::Button::new(RichText::new("Entsperren").strong().color(ON_AMBER)).fill(MINT_DARK)).clicked() || (enter && self.pin_input.len() == 4) {
                             self.telegram(now, 305, "CheckPinCode");
                             if Some(&self.pin_input) == self.devices[i].saved.pin.as_ref() {
                                 self.enter_dashboard(i, now);
@@ -1471,7 +1471,7 @@ impl DetectorTool {
                 ui.allocate_ui(vec2(w, 0.0), |ui| {
                     ui.vertical(|ui| {
                         ui.add(egui::Label::new(title(self.devices[i].model.list_label(), 20.0)).wrap());
-                        ui.label(RichText::new(format!("{} · {}", self.devices[i].edit.name, self.devices[i].mac)).size(13.0).color(MUTED));
+                        ui.label(RichText::new(format!("{} · {}", self.devices[i].edit.name, self.devices[i].mac)).size(13.0).color(MUTED()));
                     });
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| close = close_x(ui));
@@ -1492,7 +1492,7 @@ impl DetectorTool {
             ui.horizontal(|ui| {
                 ui.vertical(|ui| {
                     ui.label(title(self.devices[i].model.list_label(), 32.0));
-                    ui.label(RichText::new(format!("{} · {}", self.devices[i].edit.name, self.devices[i].mac)).color(MUTED));
+                    ui.label(RichText::new(format!("{} · {}", self.devices[i].edit.name, self.devices[i].mac)).color(MUTED()));
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     // the original's "X" closes the detector and returns to the list
@@ -1526,9 +1526,9 @@ impl DetectorTool {
             ui.horizontal(|ui| {
                 for t in tabs.iter().copied() {
                     let sel = self.tab == t;
-                    let galley = ui.painter().layout_no_wrap(t.label().to_string(), bold_font(fs), TEXT);
+                    let galley = ui.painter().layout_no_wrap(t.label().to_string(), bold_font(fs), TEXT());
                     let (r, resp) = ui.allocate_exact_size(vec2(galley.size().x + pad, h), Sense::click());
-                    let col = if sel { TEXT } else if resp.hovered() { Color32::from_rgb(0x4c, 0x4c, 0x4c) } else { Color32::from_rgb(0xb2, 0xb2, 0xb2) };
+                    let col = if sel { TEXT() } else if resp.hovered() { STRONG_GREY() } else { crate::widgets::LIGHT_GREY() };
                     ui.painter().text(r.center_top() + vec2(0.0, h * 0.4), Align2::CENTER_CENTER, t.label(), bold_font(fs), col);
                     // the amber line grows from the middle when a tab is chosen
                     let grow = ui.ctx().animate_bool_with_time(ui.id().with(("tab_line", t.label())), sel, 0.2);
@@ -1601,7 +1601,7 @@ impl DetectorTool {
     fn transfer_button(&mut self, ui: &mut egui::Ui, i: usize, now: f64, dirty: bool) {
         let busy = self.busy.as_ref().is_some_and(|b| b.0 == "transfer" || b.0 == "rename");
         let w = if compact(ui) { (ui.available_width() - 110.0).clamp(150.0, 220.0) } else { 200.0 };
-        let btn = egui::Button::new(RichText::new(if busy { "Überträgt…" } else { "Auf Melder übertragen" }).size(16.0).color(if dirty { TEXT } else { MUTED })).fill(if dirty { AMBER } else { CARD_HI }).corner_radius(24.0).min_size(vec2(w, 42.0));
+        let btn = egui::Button::new(RichText::new(if busy { "Überträgt…" } else { "Auf Melder übertragen" }).size(16.0).color(if dirty { ON_AMBER } else { MUTED() })).fill(if dirty { AMBER } else { CARD_HI() }).corner_radius(24.0).min_size(vec2(w, 42.0));
         if ui.add_enabled(dirty && self.busy.is_none(), btn).clicked() {
             self.telegram(now, 269, "SetUserConfig");
             let d = &self.devices[i];
@@ -1724,7 +1724,7 @@ impl DetectorTool {
     fn detail_ui(&mut self, ui: &mut egui::Ui, i: usize, d: Detail) {
         ui.horizontal(|ui| {
             let (r, resp) = ui.allocate_exact_size(vec2(36.0, 40.0), Sense::click());
-            graphics::chevron(ui.painter(), r.center(), if resp.hovered() { MUTED } else { TEXT }, true);
+            graphics::chevron(ui.painter(), r.center(), if resp.hovered() { MUTED() } else { TEXT() }, true);
             if resp.on_hover_text("Zurück").clicked() {
                 self.detail = None;
             }
@@ -1739,7 +1739,7 @@ impl DetectorTool {
             return;
         }
         ui.add_space(18.0);
-        ui.label(RichText::new(self.devices[i].model.list_label()).size(17.0).color(Color32::from_rgb(0xb2, 0xb2, 0xb2)));
+        ui.label(RichText::new(self.devices[i].model.list_label()).size(17.0).color(crate::widgets::LIGHT_GREY()));
         ui.add_space(6.0);
         ui.label(title(d.title(), title_size(ui, 30.0)));
         ui.add_space(10.0);
@@ -1783,9 +1783,10 @@ impl DetectorTool {
             let (r, resp) = ui.allocate_exact_size(vec2(rad * 2.0, rad * 2.0), Sense::click());
             let hov = ctx.animate_bool_with_time(egui::Id::new("tools_fab_hover"), resp.hovered(), 0.12);
             let p = ui.painter();
+            let (fab_lo, fab_hi) = if is_dark() { (Color32::from_rgb(0x2e, 0x2e, 0x2e), Color32::from_rgb(0x46, 0x46, 0x46)) } else { (Color32::from_rgb(0x1c, 0x1c, 0x1c), Color32::from_rgb(0x38, 0x38, 0x38)) };
             let rr = rad * (1.0 + 0.06 * hov);
             p.circle_filled(r.center() + vec2(0.0, 2.0 + 2.0 * hov), rr, Color32::from_black_alpha(40));
-            p.circle_filled(r.center(), rr, Color32::from_rgb(0x1c, 0x1c, 0x1c).lerp_to_gamma(Color32::from_rgb(0x38, 0x38, 0x38), hov));
+            p.circle_filled(r.center(), rr, fab_lo.lerp_to_gamma(fab_hi, hov));
             // the tools mark turns into an amber "X" while the menu opens
             if t < 0.5 {
                 graphics::tools(p, r.center(), AMBER.gamma_multiply(1.0 - t * 2.0));
@@ -1833,7 +1834,7 @@ impl DetectorTool {
                 let r_now = ir * (1.0 + 0.2 * hov);
                 p.circle_filled(cc + vec2(0.0, 2.0), r_now, Color32::from_black_alpha((50.0 * ease) as u8));
                 p.circle_filled(cc, r_now, AMBER.gamma_multiply(ease));
-                graphics::pictogram(p, cc, *pic, TEXT.gamma_multiply(ease), (ir / 24.0) * (1.0 + 0.2 * hov));
+                graphics::pictogram(p, cc, *pic, ON_AMBER.gamma_multiply(ease), (ir / 24.0) * (1.0 + 0.2 * hov));
                 p.text(pos2(cc.x - ir - 18.0 - 4.0 * hov, y), Align2::RIGHT_CENTER, name, FontId::proportional(fs + hov), Color32::WHITE.gamma_multiply(ease));
                 if resp.clicked() {
                     pick = Some(key.clone());
@@ -1874,7 +1875,7 @@ impl DetectorTool {
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.label(RichText::new("Firmware-Datei prüfen").size(18.0).strong());
-            ui.label(RichText::new("Ziehe eine .cyacd- oder .cyacd2-Datei auf das Fenster oder gib den Pfad ein. Die Datei wird nur geprüft, nicht auf den Melder geschrieben.").color(MUTED));
+            ui.label(RichText::new("Ziehe eine .cyacd- oder .cyacd2-Datei auf das Fenster oder gib den Pfad ein. Die Datei wird nur geprüft, nicht auf den Melder geschrieben.").color(MUTED()));
             ui.horizontal(|ui| {
                 let r = ui.add(egui::TextEdit::singleline(&mut self.fw_path).hint_text("Pfad zur Firmware-Datei").desired_width(420.0));
                 let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
@@ -1892,7 +1893,7 @@ impl DetectorTool {
                     ui.label(RichText::new(if ok { "Datei in Ordnung" } else { "Datei fehlerhaft" }).strong().color(if ok { GREEN } else { CORAL }));
                     egui::Grid::new("fw").num_columns(2).spacing([24.0, 4.0]).show(ui, |ui| {
                         let mut row = |k: &str, v: String| {
-                            ui.label(RichText::new(k).color(MUTED));
+                            ui.label(RichText::new(k).color(MUTED()));
                             ui.label(v);
                             ui.end_row();
                         };
@@ -1985,11 +1986,11 @@ impl DetectorTool {
                 card_frame().show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.label(RichText::new("Empfindlichkeit des Melders").size(18.0).strong());
-                    ui.label(RichText::new("Der Erfassungsbereich ist in drei Sektoren zu je 120° geteilt.").color(MUTED));
+                    ui.label(RichText::new("Der Erfassungsbereich ist in drei Sektoren zu je 120° geteilt.").color(MUTED()));
                     ui.checkbox(&mut e.sens_all, "Alle Sektoren gleich einstellen");
                     if e.sens_all {
                         let mut v = e.sens[0];
-                        sens_row(ui, "Alle Sektoren", &mut v, AMBER_TEXT);
+                        sens_row(ui, "Alle Sektoren", &mut v, AMBER_TEXT());
                         e.sens = [v; 3];
                     } else {
                         for (k, name) in ["Sektor A", "Sektor B", "Sektor C"].iter().enumerate() {
@@ -1997,7 +1998,7 @@ impl DetectorTool {
                         }
                     }
                     ui.add_space(4.0);
-                    ui.label(RichText::new(format!("Nennreichweite {} m. Die Fläche je Stufe ist eine Schätzung für die Vorschau.", range as u32)).small().color(MUTED));
+                    ui.label(RichText::new(format!("Nennreichweite {} m. Die Fläche je Stufe ist eine Schätzung für die Vorschau.", range as u32)).small().color(MUTED()));
                 });
             });
         });
@@ -2035,7 +2036,7 @@ impl DetectorTool {
                             _ => "–".to_string(),
                         }),
                     ] {
-                        ui.label(RichText::new(k).color(MUTED));
+                        ui.label(RichText::new(k).color(MUTED()));
                         ui.label(v);
                         ui.end_row();
                     }
@@ -2050,7 +2051,7 @@ impl DetectorTool {
             ui.set_width(ui.available_width());
             ui.label(RichText::new("Kommunikation (simuliert)").size(18.0).strong());
             for l in self.log.iter().rev().take(8) {
-                ui.label(RichText::new(format!("{:>7.1} s  {}", l.t, l.text)).monospace().color(MUTED));
+                ui.label(RichText::new(format!("{:>7.1} s  {}", l.t, l.text)).monospace().color(MUTED()));
             }
         });
     }
@@ -2070,7 +2071,7 @@ impl DetectorTool {
             }
             ui.label(RichText::new(format!("Erkennungen: {}", self.walk.detections)).strong());
         });
-        ui.label(RichText::new("Im Gehtest schaltet jede Erkennung das Licht für 5 Sekunden ein. Der Test läuft, bis du ihn beendest.").color(MUTED));
+        ui.label(RichText::new("Im Gehtest schaltet jede Erkennung das Licht für 5 Sekunden ein. Der Test läuft, bis du ihn beendest.").color(MUTED()));
         ui.add_space(6.0);
         let size = ui.available_width().min(ui.available_height().max(360.0)).min(520.0);
         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), size), Sense::hover());
@@ -2149,7 +2150,7 @@ fn lux_picker(ui: &mut egui::Ui, id: impl std::hash::Hash, lux: &mut u32) {
         if r.changed() {
             *lux = LUX[idx];
         }
-        ui.label(RichText::new(fmt_lux(*lux)).strong().color(AMBER_TEXT));
+        ui.label(RichText::new(fmt_lux(*lux)).strong().color(AMBER_TEXT()));
     });
 }
 

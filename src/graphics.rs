@@ -11,7 +11,7 @@ pub fn app_mark(p: &egui::Painter, rect: Rect) {
     let c = rect.center();
     let s = rect.width().min(rect.height()) * 0.5;
     p.rect_filled(rect, 8.0, Color32::BLACK);
-    p.rect_stroke(rect, 8.0, Stroke::new(1.0_f32, LINE), egui::StrokeKind::Inside);
+    p.rect_stroke(rect, 8.0, Stroke::new(1.0_f32, LINE()), egui::StrokeKind::Inside);
     let base = pos2(c.x, c.y - s * 0.25);
     p.line_segment([base + vec2(-s * 0.6, 0.0), base + vec2(s * 0.6, 0.0)], Stroke::new(s * 0.12, Color32::WHITE));
     arc(p, base, s * 0.42, 0.0, PI, Stroke::new(s * 0.12, AMBER));
@@ -20,7 +20,7 @@ pub fn app_mark(p: &egui::Painter, rect: Rect) {
 /// The BLE-IR adapter: a small box with an IR lens and a radio mark.
 pub fn adapter_icon(p: &egui::Painter, c: Pos2, col: Color32) {
     let r = Rect::from_center_size(c, vec2(30.0, 44.0));
-    p.rect_filled(r, 7.0, CARD_HI);
+    p.rect_filled(r, 7.0, CARD_HI());
     p.rect_stroke(r, 7.0, Stroke::new(1.5_f32, col), egui::StrokeKind::Inside);
     p.circle_filled(r.center_top() + vec2(0.0, 11.0), 5.0, CORAL.gamma_multiply(0.8));
     arc(p, r.center_bottom() + vec2(0.0, -10.0), 6.0, PI * 1.2, PI * 1.8, Stroke::new(1.5_f32, col));
@@ -71,9 +71,9 @@ pub fn detector_line_icon(p: &egui::Painter, c: Pos2, col: Color32, rssi: i32) {
 
 /// Detector icon seen from below: a ring, a lens and lens facets.
 pub fn detector_icon(p: &egui::Painter, c: Pos2, r: f32, accent: Color32, motion: bool) {
-    p.circle_filled(c, r, CARD_HI);
+    p.circle_filled(c, r, CARD_HI());
     p.circle_stroke(c, r, Stroke::new(1.5_f32, accent));
-    p.circle_filled(c, r * 0.55, CARD_HI);
+    p.circle_filled(c, r * 0.55, CARD_HI());
     let facets = if motion { 6 } else { 8 };
     for i in 0..facets {
         let a = i as f32 / facets as f32 * TAU;
@@ -90,7 +90,7 @@ pub fn signal_bars(p: &egui::Painter, rect: Rect, rssi: i32) {
     for i in 0..4 {
         let h = rect.height() * (i + 1) as f32 / 4.0;
         let r = Rect::from_min_max(pos2(rect.left() + i as f32 * w + 1.0, rect.bottom() - h), pos2(rect.left() + (i + 1) as f32 * w - 1.0, rect.bottom()));
-        p.rect_filled(r, 1.5, if i < bars { MINT } else { LINE });
+        p.rect_filled(r, 1.5, if i < bars { MINT } else { LINE() });
     }
 }
 
@@ -102,12 +102,12 @@ pub fn coverage(p: &egui::Painter, rect: Rect, range_m: f32, sens: [u8; 3], scal
     let c = rect.center();
     let max_r = rect.width().min(rect.height()) * 0.46;
     // grid rings every 5 m
-    p.rect_filled(rect, 12.0, SIDEBAR);
+    p.rect_filled(rect, 12.0, SIDEBAR());
     let px_per_m = max_r / range_m.max(1.0);
     let mut m = 5.0;
     while m <= range_m + 0.1 {
-        p.circle_stroke(c, m * px_per_m, Stroke::new(1.0_f32, LINE));
-        p.text(c + vec2(m * px_per_m * 0.707 + 2.0, -m * px_per_m * 0.707), Align2::LEFT_BOTTOM, format!("{} m", m as i32), FontId::proportional(10.0), MUTED);
+        p.circle_stroke(c, m * px_per_m, Stroke::new(1.0_f32, LINE()));
+        p.text(c + vec2(m * px_per_m * 0.707 + 2.0, -m * px_per_m * 0.707), Align2::LEFT_BOTTOM, format!("{} m", m as i32), FontId::proportional(10.0), MUTED());
         m += 5.0;
     }
     for (i, s) in sens.iter().enumerate() {
@@ -130,7 +130,7 @@ pub fn coverage(p: &egui::Painter, rect: Rect, range_m: f32, sens: [u8; 3], scal
 
 /// Small person marker used by the walk test.
 pub fn person(p: &egui::Painter, at: Pos2, detected: bool) {
-    let col = if detected { AMBER } else { TEXT };
+    let col = if detected { AMBER } else { TEXT() };
     p.circle_filled(at + vec2(0.0, -9.0), 4.5, col);
     p.rect_filled(Rect::from_center_size(at + vec2(0.0, 2.0), vec2(8.0, 12.0)), 3.0, col);
     if detected {
@@ -146,7 +146,7 @@ pub fn lock(p: &egui::Painter, c: Pos2, col: Color32) {
 
 /// A light bulb drawn with simple shapes.
 pub fn bulb(p: &egui::Painter, c: Pos2, r: f32, on: bool) {
-    let col = if on { AMBER } else { LINE };
+    let col = if on { AMBER } else { LINE() };
     if on {
         for i in 0..8 {
             let a = i as f32 / 8.0 * TAU;
@@ -154,7 +154,7 @@ pub fn bulb(p: &egui::Painter, c: Pos2, r: f32, on: bool) {
         }
     }
     p.circle_filled(c, r, col);
-    p.rect_filled(Rect::from_center_size(c + vec2(0.0, r * 1.05), vec2(r * 0.8, r * 0.5)), 2.0, MUTED);
+    p.rect_filled(Rect::from_center_size(c + vec2(0.0, r * 1.05), vec2(r * 0.8, r * 0.5)), 2.0, MUTED());
 }
 
 /// Thin line icons for the settings list cards (own drawings in the
@@ -255,7 +255,7 @@ pub fn line_icon(p: &egui::Painter, c: Pos2, icon: Icon, col: Color32) {
             for (k, x) in [-0.3_f32, 0.4, -0.1].iter().enumerate() {
                 let y = c.y - 9.0 + k as f32 * 9.0;
                 p.line_segment([pos2(c.x - 14.0, y), pos2(c.x + 14.0, y)], s);
-                p.circle_filled(pos2(c.x + x * 28.0, y), 3.5, CARD);
+                p.circle_filled(pos2(c.x + x * 28.0, y), 3.5, CARD());
                 p.circle_stroke(pos2(c.x + x * 28.0, y), 3.5, s);
             }
         }

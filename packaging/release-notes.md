@@ -1,4 +1,8 @@
-Erste vollständige Version von Detector+.
+**Neu in 1.1**
+- **Dunkelmodus:** im Seitenmenü unter „Darstellung“ – Hell, Dunkel oder wie das System.
+- **Android:** Bluetooth-Anbindung für Melder und den Universal-RC-Adapter eingebaut (beim ersten
+  Start die Bluetooth-Berechtigung erlauben). Statusleiste, Navigationsleiste und Tastatur werden
+  freigehalten, die Darstellung läuft jetzt über Vulkan (vorher fehlerhafte Schrift).
 
 | System | Datei | So geht's |
 |---|---|---|
@@ -10,7 +14,7 @@ Erste vollständige Version von Detector+.
 | Linux (ohne Installation) | `DetectorPlus-linux-x64.tar.gz` | Entpacken, `./detector-plus` starten |
 | Android 8 oder neuer (64 Bit) | `DetectorPlus-android.apk` | Auf dem Handy öffnen und „Installation aus unbekannten Quellen“ erlauben |
 
-**Android:** Diese erste Android-Version kann noch keine Bluetooth-Verbindung aufbauen.
-Demo-Modus, Anzeige und alle Einstellseiten funktionieren; Dateien öffnen und speichern geht dort ebenfalls noch nicht. Vor einem Update die alte Version deinstallieren.
+**Android:** Vorher die alte Version deinstallieren (die App ist neu signiert).
+Dateien öffnen und speichern (Firmware-Paket, Konfigurationen) geht auf Android noch nicht.
 
 Unabhängiges Projekt, nicht vom Hersteller der Melder unterstützt oder geprüft.

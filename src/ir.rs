@@ -371,21 +371,21 @@ impl IrTool {
             ui.set_width(ui.available_width());
             ui.label(RichText::new("Gesendete Telegramme").size(17.0).strong());
             if self.log.is_empty() {
-                ui.label(RichText::new("Noch nichts gesendet.").color(MUTED));
+                ui.label(RichText::new("Noch nichts gesendet.").color(MUTED()));
             }
             for l in self.log.iter().rev().take(8) {
-                ui.label(RichText::new(l).monospace().small().color(MUTED));
+                ui.label(RichText::new(l).monospace().small().color(MUTED()));
             }
         });
     }
 
     fn dongle_bar(&mut self, ui: &mut egui::Ui) {
         let narrow = ui.available_width() < 560.0;
-        egui::Frame::new().fill(SIDEBAR).corner_radius(12.0).inner_margin(12).stroke(Stroke::new(1.0_f32, LINE)).show(ui, |ui| {
+        egui::Frame::new().fill(SIDEBAR()).corner_radius(12.0).inner_margin(12).stroke(Stroke::new(1.0_f32, LINE())).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 let (r, _) = ui.allocate_exact_size(vec2(36.0, 48.0), Sense::hover());
-                let col = if self.dongle.is_some() { GREEN } else { MUTED };
+                let col = if self.dongle.is_some() { GREEN } else { MUTED() };
                 graphics::adapter_icon(ui.painter(), r.center(), col);
                 ui.vertical(|ui| {
                     match &self.dongle {
@@ -401,23 +401,23 @@ impl IrTool {
                             if !d.software.is_empty() {
                                 info.push(format!("Software {}", d.software));
                             }
-                            ui.label(RichText::new(info.join(" · ")).small().color(MUTED));
+                            ui.label(RichText::new(info.join(" · ")).small().color(MUTED()));
                             if let Some(b) = pr::firmware_build(&d.software) {
                                 if b < pr::MIN_FIRMWARE_BUILD {
-                                    ui.label(RichText::new(format!("Adapter-Firmware veraltet (Build {b}, nötig {}). Bitte zuerst mit der Handy-App aktualisieren.", pr::MIN_FIRMWARE_BUILD)).small().color(AMBER_TEXT));
+                                    ui.label(RichText::new(format!("Adapter-Firmware veraltet (Build {b}, nötig {}). Bitte zuerst mit der Handy-App aktualisieren.", pr::MIN_FIRMWARE_BUILD)).small().color(AMBER_TEXT()));
                                 }
                             }
                             if d.battery.map(|b| b < 20).unwrap_or(false) {
-                                ui.label(RichText::new("Akku des Adapters fast leer.").small().color(AMBER_TEXT));
+                                ui.label(RichText::new("Akku des Adapters fast leer.").small().color(AMBER_TEXT()));
                             }
                         }
                         None if self.without_dongle => {
                             ui.label(RichText::new("Ohne Adapter").strong());
-                            ui.label(RichText::new("Telegramme werden nur angezeigt, nicht gesendet.").small().color(MUTED));
+                            ui.label(RichText::new("Telegramme werden nur angezeigt, nicht gesendet.").small().color(MUTED()));
                         }
                         None => {
                             ui.label(RichText::new("Kein Adapter verbunden").strong());
-                            ui.label(RichText::new("Verbinde den BLE-IR-Adapter, um Infrarot-Melder einzustellen.").small().color(MUTED));
+                            ui.label(RichText::new("Verbinde den BLE-IR-Adapter, um Infrarot-Melder einzustellen.").small().color(MUTED()));
                         }
                     }
                 });
@@ -463,12 +463,12 @@ impl IrTool {
                 let (r, resp) = ui.allocate_exact_size(vec2(w, 130.0), if enabled { Sense::click() } else { Sense::hover() });
                 let p = ui.painter();
                 let hover = enabled && resp.hovered();
-                p.rect_filled(r, 12.0, if hover { CARD_HI } else { CARD });
-                p.rect_stroke(r, 12.0, Stroke::new(1.0_f32, if hover { AMBER } else { LINE }), egui::StrokeKind::Inside);
-                graphics::adapter_icon(p, r.left_center() + vec2(36.0, 0.0), if enabled { SKY } else { LINE });
-                p.text(r.left_top() + vec2(76.0, 22.0), egui::Align2::LEFT_TOP, title, egui::FontId::proportional(17.0), if enabled { TEXT } else { MUTED });
-                let g = p.layout(text.to_string(), egui::FontId::proportional(13.0), MUTED, r.width() - 92.0);
-                p.galley(r.left_top() + vec2(76.0, 50.0), g, MUTED);
+                p.rect_filled(r, 12.0, if hover { CARD_HI() } else { CARD() });
+                p.rect_stroke(r, 12.0, Stroke::new(1.0_f32, if hover { AMBER } else { LINE() }), egui::StrokeKind::Inside);
+                graphics::adapter_icon(p, r.left_center() + vec2(36.0, 0.0), if enabled { SKY } else { LINE() });
+                p.text(r.left_top() + vec2(76.0, 22.0), egui::Align2::LEFT_TOP, title, egui::FontId::proportional(17.0), if enabled { TEXT() } else { MUTED() });
+                let g = p.layout(text.to_string(), egui::FontId::proportional(13.0), MUTED(), r.width() - 92.0);
+                p.galley(r.left_top() + vec2(76.0, 50.0), g, MUTED());
                 if resp.clicked() {
                     pick = Some(k);
                 }
@@ -495,7 +495,7 @@ impl IrTool {
                 ui.checkbox(&mut self.show_all, "Alle Bluetooth-Geräte zeigen");
             });
         });
-        ui.label(RichText::new("Schalte den Adapter ein und halte ihn in die Nähe des PCs.").color(MUTED));
+        ui.label(RichText::new("Schalte den Adapter ein und halte ihn in die Nähe des PCs.").color(MUTED()));
         ui.add_space(8.0);
         let mut list: Vec<Found> = self
             .found
@@ -505,7 +505,7 @@ impl IrTool {
             .collect();
         list.sort_by_key(|f| -(f.rssi.unwrap_or(-127) as i32));
         if list.is_empty() {
-            ui.label(RichText::new("Noch kein Adapter gefunden. Wenn dein Adapter nicht erscheint, aktiviere „Alle Bluetooth-Geräte zeigen“.").color(MUTED));
+            ui.label(RichText::new("Noch kein Adapter gefunden. Wenn dein Adapter nicht erscheint, aktiviere „Alle Bluetooth-Geräte zeigen“.").color(MUTED()));
         }
         let mut connect = None;
         for f in list {
@@ -514,7 +514,7 @@ impl IrTool {
                 ui.horizontal(|ui| {
                     let (r, _) = ui.allocate_exact_size(vec2(36.0, 48.0), Sense::hover());
                     let is_gate = f.services.contains(&pr::IRGATE_SERVICE);
-                    graphics::adapter_icon(ui.painter(), r.center(), if is_gate { SKY } else { LINE });
+                    graphics::adapter_icon(ui.painter(), r.center(), if is_gate { SKY } else { LINE() });
                     ui.vertical(|ui| {
                         ui.label(RichText::new(if f.name.is_empty() { "(ohne Namen)" } else { &f.name }).strong());
                         let mut t = format!("{} · {} dBm", f.address, f.rssi.unwrap_or(0));
@@ -524,7 +524,7 @@ impl IrTool {
                         if f.address.eq_ignore_ascii_case(&self.last_dongle) {
                             t.push_str(" · zuletzt verwendet");
                         }
-                        ui.label(RichText::new(t).small().color(MUTED));
+                        ui.label(RichText::new(t).small().color(MUTED()));
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let busy = self.connecting.as_deref() == Some(f.address.as_str());
@@ -545,30 +545,30 @@ impl IrTool {
     fn catalog_row(ui: &mut egui::Ui, color: egui::Color32, name: &str, sub: &str, motion: bool) -> bool {
         let phone = compact(ui);
         let w = ui.available_width();
-        let g2 = ui.painter().layout(sub.to_string(), egui::FontId::proportional(13.0), MUTED, w - 66.0 - 40.0);
+        let g2 = ui.painter().layout(sub.to_string(), egui::FontId::proportional(13.0), MUTED(), w - 66.0 - 40.0);
         let top = if phone { 10.0 } else { 12.0 };
         let sub_y = if phone { 34.0 } else { 38.0 };
         let h = (sub_y + g2.size().y + top).max(if phone { 60.0 } else { 66.0 });
         let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
         let p = ui.painter();
         let hover = resp.hovered();
-        p.rect_filled(r, 12.0, if hover { CARD_HI } else { CARD });
-        p.rect_stroke(r, 12.0, Stroke::new(1.0_f32, if hover { AMBER } else { LINE }), egui::StrokeKind::Inside);
+        p.rect_filled(r, 12.0, if hover { CARD_HI() } else { CARD() });
+        p.rect_stroke(r, 12.0, Stroke::new(1.0_f32, if hover { AMBER } else { LINE() }), egui::StrokeKind::Inside);
         let c = r.left_center() + vec2(32.0, 0.0);
         p.circle_filled(c, 21.0, color.gamma_multiply(0.15));
         graphics::detector_icon(p, c, 12.0, color, motion);
         let tx = r.left() + 66.0;
-        let g = p.layout_no_wrap(name.to_string(), egui::FontId::proportional(if phone { 15.5 } else { 17.0 }), TEXT);
-        p.galley(egui::pos2(tx, r.top() + top), g, TEXT);
-        p.galley(egui::pos2(tx, r.top() + sub_y), g2, MUTED);
-        graphics::chevron(p, egui::pos2(r.right() - 22.0, r.center().y), MUTED, false);
+        let g = p.layout_no_wrap(name.to_string(), egui::FontId::proportional(if phone { 15.5 } else { 17.0 }), TEXT());
+        p.galley(egui::pos2(tx, r.top() + top), g, TEXT());
+        p.galley(egui::pos2(tx, r.top() + sub_y), g2, MUTED());
+        graphics::chevron(p, egui::pos2(r.right() - 22.0, r.center().y), MUTED(), false);
         ui.add_space(6.0);
         resp.clicked()
     }
 
     fn series_ui(&mut self, ui: &mut egui::Ui) {
         ui.label(title("Welchen Infrarot-Melder möchtest du einstellen?", title_size(ui, 24.0)));
-        ui.label(RichText::new("Typ oder Artikelnummer steht auf dem Typenschild des Melders.").color(MUTED));
+        ui.label(RichText::new("Typ oder Artikelnummer steht auf dem Typenschild des Melders.").color(MUTED()));
         ui.add_space(8.0);
         ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("🔍 Name oder Artikelnummer suchen").desired_width(ui.available_width().min(420.0)));
         ui.add_space(8.0);
@@ -646,10 +646,10 @@ impl IrTool {
         // label column and dropdown width that fit the window
         let (lw, cw) = if phone { (100.0, (ui.available_width() - 100.0 - 60.0).clamp(110.0, 200.0)) } else { (160.0, 200.0) };
         ui.add_space(6.0);
-        egui::Frame::new().fill(SKY_LIGHT).corner_radius(14.0).inner_margin(14).show(ui, |ui| {
+        egui::Frame::new().fill(SKY_LIGHT()).corner_radius(14.0).inner_margin(14).show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new("Richte den Adapter auf den Melder").strong().color(TEXT));
-            ui.label(RichText::new("Halte den Adapter auf den Melder gerichtet, bis die LED des Melders grün blinkt.").color(MUTED));
+            ui.label(RichText::new("Richte den Adapter auf den Melder").strong().color(TEXT()));
+            ui.label(RichText::new("Halte den Adapter auf den Melder gerichtet, bis die LED des Melders grün blinkt.").color(MUTED()));
         });
         ui.add_space(8.0);
         let busy = self.busy.is_some();
@@ -668,7 +668,7 @@ impl IrTool {
             ui.label(RichText::new("Luxwert und Nachlaufzeit").size(18.0).strong());
             for ch in 1..=s.channels() {
                 if s.channels() > 1 {
-                    ui.label(RichText::new(format!("Kanal {ch}")).strong().color(AMBER_TEXT));
+                    ui.label(RichText::new(format!("Kanal {ch}")).strong().color(AMBER_TEXT()));
                 }
                 let (lux, time) = if ch == 1 { (&mut self.settings.lux1, &mut self.settings.time1) } else { (&mut self.settings.lux2, &mut self.settings.time2) };
                 ui.horizontal(|ui| {
@@ -753,9 +753,9 @@ impl IrTool {
             card_frame().show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.label(RichText::new("Adapter").size(18.0).strong());
-                ui.label(RichText::new(format!("{} {} · Seriennr. {} · Produkt {} · Software {}", d.manufacturer, d.model, d.serial, d.firmware, d.software)).small().color(MUTED));
+                ui.label(RichText::new(format!("{} {} · Seriennr. {} · Produkt {} · Software {}", d.manufacturer, d.model, d.serial, d.firmware, d.software)).small().color(MUTED()));
                 if let Some(a) = d.ambient {
-                    ui.label(RichText::new(format!("Umgebungslicht-Messwert: {a}")).small().color(MUTED));
+                    ui.label(RichText::new(format!("Umgebungslicht-Messwert: {a}")).small().color(MUTED()));
                 }
                 ui.horizontal_wrapped(|ui| {
                     ui.add(egui::TextEdit::singleline(&mut self.rename).desired_width(ui.available_width().min(200.0)));
@@ -770,10 +770,10 @@ impl IrTool {
             ui.set_width(ui.available_width());
             ui.label(RichText::new("Gesendete Telegramme").size(18.0).strong());
             if self.log.is_empty() {
-                ui.label(RichText::new("Noch nichts gesendet.").color(MUTED));
+                ui.label(RichText::new("Noch nichts gesendet.").color(MUTED()));
             }
             for l in self.log.iter().rev().take(12) {
-                ui.label(RichText::new(l).monospace().color(MUTED));
+                ui.label(RichText::new(l).monospace().color(MUTED()));
             }
         });
     }

@@ -10,7 +10,7 @@ use crate::pages::{Card, PageCtx, Pages};
 use crate::sensor::*;
 use crate::theme::*;
 use crate::widgets::{self, HeaderAction, GREY_TEXT, LIGHT_GREY};
-use eframe::egui::{self, Align2, Color32, FontId, RichText, Sense, Stroke, pos2, vec2};
+use eframe::egui::{self, Align2, FontId, RichText, Sense, Stroke, pos2, vec2};
 
 // ------------------------------------------------------------ functions ----
 
@@ -323,7 +323,6 @@ const LEARN_SECS: u64 = 30;
 const LEVELS: [u8; 10] = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
 /// 230 V motion detectors without Bluetooth buttons.
 const NO_BLE: [&str; 6] = ["353-602111", "353-702111", "353-600111", "353-601111", "353-700111", "353-701111"];
-const HL_FILL: Color32 = Color32::from_rgb(0xff, 0xf1, 0xcc);
 
 // ---------------------------------------------------------- data helpers ----
 
@@ -429,12 +428,12 @@ fn func_list(ui: &mut egui::Ui, v: &mut Func, opts: &[(Func, bool)], switch: boo
         let w = ui.available_width();
         let (r, resp) = ui.allocate_exact_size(vec2(w, 52.0), if *en { Sense::click() } else { Sense::hover() });
         let p = ui.painter();
-        p.rect_filled(r, 12.0, if resp.hovered() && *en { Color32::from_rgb(0xfb, 0xfb, 0xfb) } else { CARD });
-        let col = if *en { TEXT } else { LIGHT_GREY };
+        p.rect_filled(r, 12.0, if resp.hovered() && *en { CARD_HOVER() } else { CARD() });
+        let col = if *en { TEXT() } else { LIGHT_GREY() };
         let cc = pos2(r.left() + 30.0, r.center().y);
         p.circle_stroke(cc, 10.0, Stroke::new(1.5_f32, col));
         if *v == *f {
-            p.circle_filled(cc, 6.0, if *en { AMBER_TEXT } else { LIGHT_GREY });
+            p.circle_filled(cc, 6.0, if *en { AMBER_TEXT() } else { LIGHT_GREY() });
         }
         p.text(pos2(r.left() + 56.0, r.center().y), Align2::LEFT_CENTER, func_label(*f, switch), FontId::proportional(17.0), col);
         if *en && resp.clicked() {
@@ -449,17 +448,17 @@ fn list_row(ui: &mut egui::Ui, title_text: &str, sub: &str, hl: bool) -> bool {
     let w = ui.available_width();
     let (r, resp) = ui.allocate_exact_size(vec2(w, 66.0), Sense::click());
     let p = ui.painter();
-    let fill = if hl { HL_FILL } else if resp.hovered() { Color32::from_rgb(0xfb, 0xfb, 0xfb) } else { CARD };
+    let fill = if hl { AMBER_ROW() } else if resp.hovered() { CARD_HOVER() } else { CARD() };
     p.rect_filled(r, 12.0, fill);
-    p.text(pos2(r.left() + 20.0, r.top() + 12.0), Align2::LEFT_TOP, title_text, FontId::proportional(18.0), TEXT);
-    p.text(pos2(r.left() + 20.0, r.top() + 38.0), Align2::LEFT_TOP, sub, FontId::proportional(15.0), GREY_TEXT);
-    graphics::chevron(p, pos2(r.right() - 30.0, r.center().y), TEXT, false);
+    p.text(pos2(r.left() + 20.0, r.top() + 12.0), Align2::LEFT_TOP, title_text, FontId::proportional(18.0), TEXT());
+    p.text(pos2(r.left() + 20.0, r.top() + 38.0), Align2::LEFT_TOP, sub, FontId::proportional(15.0), GREY_TEXT());
+    graphics::chevron(p, pos2(r.right() - 30.0, r.center().y), TEXT(), false);
     ui.add_space(4.0);
     resp.clicked()
 }
 
 fn grey(ui: &mut egui::Ui, label: &str, enabled: bool) -> bool {
-    ui.add_enabled(enabled, egui::Button::new(RichText::new(label).size(16.0)).fill(CARD_HI).corner_radius(22.0).min_size(vec2(180.0, 40.0))).clicked()
+    ui.add_enabled(enabled, egui::Button::new(RichText::new(label).size(16.0)).fill(CARD_HI()).corner_radius(22.0).min_size(vec2(180.0, 40.0))).clicked()
 }
 
 /// Ticked, not changeable row (fixed zone choice).
@@ -1303,7 +1302,7 @@ impl ButtonPages {
                 ui.label(RichText::new("Bedienung").size(18.0).strong());
                 for (a, b) in [("Drücken", "EIN/AUS"), ("Drehen", "Dimmen hoch/runter"), ("1 s drücken", "Modus wärmer/kühler"), ("12 s drücken", "Zurück zur Standard-Tageslichtsteuerung")] {
                     ui.horizontal(|ui| {
-                        ui.add_sized([150.0, 22.0], egui::Label::new(RichText::new(a).size(16.0).color(MUTED)));
+                        ui.add_sized([150.0, 22.0], egui::Label::new(RichText::new(a).size(16.0).color(MUTED())));
                         ui.label(RichText::new(b).size(16.0));
                     });
                 }

@@ -759,7 +759,7 @@ impl FunctionPages {
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
                         ui.label(RichText::new(format!("Lichtszene {}", s + 1)).size(19.0).strong());
-                        ui.label(RichText::new(format!("{} Gruppen · {} Geräte", groups.len(), n_dev)).size(16.0).color(widgets::GREY_TEXT));
+                        ui.label(RichText::new(format!("{} Gruppen · {} Geräte", groups.len(), n_dev)).size(16.0).color(widgets::GREY_TEXT()));
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.add_enabled(can, egui::Button::new("Entfernen")).clicked() {
@@ -797,11 +797,11 @@ impl FunctionPages {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             if used.len() < 16 && !devs.is_empty() {
-                if ui.add_enabled(can, egui::Button::new(RichText::new("+ Neue Lichtszene").size(16.0)).fill(CARD_HI).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
+                if ui.add_enabled(can, egui::Button::new(RichText::new("+ Neue Lichtszene").size(16.0)).fill(CARD_HI()).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
                     self.ask = Some(Ask::CreateScene);
                 }
             }
-            if ui.add_enabled(can, egui::Button::new(RichText::new("DALI-Bus abfragen").size(16.0)).fill(CARD_HI).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
+            if ui.add_enabled(can, egui::Button::new(RichText::new("DALI-Bus abfragen").size(16.0)).fill(CARD_HI()).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
                 let d = c.data.clone();
                 self.start(c, "fn-scan", Flow::BusScan, d);
             }
@@ -832,7 +832,7 @@ impl FunctionPages {
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
                         ui.label(RichText::new(format!("Gruppe {}", k + 1)).size(18.0).strong());
-                        ui.label(RichText::new(format!("Helligkeitsniveau {} %", g.pct)).size(16.0).color(widgets::GREY_TEXT));
+                        ui.label(RichText::new(format!("Helligkeitsniveau {} %", g.pct)).size(16.0).color(widgets::GREY_TEXT()));
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.button("Entfernen").clicked() {
@@ -862,7 +862,7 @@ impl FunctionPages {
                 self.scene.groups.push(Group { pct: 100, orig: None, devs: Vec::new() });
                 open = Some(self.scene.groups.len() - 1);
             }
-            if ui.add_enabled(can && assigned > 0, egui::Button::new(RichText::new("Vorschau").size(16.0)).fill(CARD_HI).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
+            if ui.add_enabled(can && assigned > 0, egui::Button::new(RichText::new("Vorschau").size(16.0)).fill(CARD_HI()).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
                 self.save_scene(c, true);
             }
         });
@@ -1175,7 +1175,7 @@ impl FunctionPages {
             let n = (*d.profile.get(P_NUM_PB).unwrap_or(&4)).clamp(1, 4) as usize;
             let opts: Vec<(usize, String)> = (0..n).map(|i| (i, format!("Eingabegerät T{}", i + 1))).collect();
             widgets::option_list(ui, &mut self.door_pick, &opts);
-            if ui.add_enabled(can, egui::Button::new(RichText::new("230V-Eingang zuordnen").size(16.0)).fill(CARD_HI).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
+            if ui.add_enabled(can, egui::Button::new(RichText::new("230V-Eingang zuordnen").size(16.0)).fill(CARD_HI()).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
                 let mut nd = d.clone();
                 door_assign(&mut nd, self.door_pick);
                 self.start(c, "fn-door-input", Flow::Upload(vec![Block::Wired]), nd);
@@ -1185,7 +1185,7 @@ impl FunctionPages {
         let configured = d.wl_function == 1 || d.bit(UC_FUNC1, F1_WIRELESS_LINK) && d.wl_function != 2 || door_input(&d).is_some();
         if configured {
             ui.add_space(8.0);
-            if ui.add_enabled(can, egui::Button::new(RichText::new("Konfiguration entfernen").size(16.0).color(CORAL)).fill(CARD_HI).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
+            if ui.add_enabled(can, egui::Button::new(RichText::new("Konfiguration entfernen").size(16.0).color(CORAL)).fill(CARD_HI()).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
                 self.ask = Some(Ask::DoorsRemove);
             }
         }
@@ -1241,17 +1241,17 @@ fn curve_graph(ui: &mut egui::Ui, curve: &[(u16, u16); 24], sel: Option<usize>) 
     let small = FontId::proportional(12.0);
     for kk in [2000u16, 3000, 4000, 5000, 6000] {
         let y = ky(kk as f32);
-        p.line_segment([pos2(plot.left(), y), pos2(plot.right(), y)], Stroke::new(1.0_f32, LINE));
-        p.text(pos2(plot.left() - 8.0, y), Align2::RIGHT_CENTER, format!("{kk} K"), small.clone(), MUTED);
+        p.line_segment([pos2(plot.left(), y), pos2(plot.right(), y)], Stroke::new(1.0_f32, LINE()));
+        p.text(pos2(plot.left() - 8.0, y), Align2::RIGHT_CENTER, format!("{kk} K"), small.clone(), MUTED());
     }
-    p.text(pos2(plot.right() + 8.0, plot.top()), Align2::LEFT_CENTER, format!("{} lx", lux_top as u32), small.clone(), MUTED);
-    p.text(pos2(plot.right() + 8.0, plot.bottom()), Align2::LEFT_CENTER, "0 lx", small.clone(), MUTED);
+    p.text(pos2(plot.right() + 8.0, plot.top()), Align2::LEFT_CENTER, format!("{} lx", lux_top as u32), small.clone(), MUTED());
+    p.text(pos2(plot.right() + 8.0, plot.bottom()), Align2::LEFT_CENTER, "0 lx", small.clone(), MUTED());
     if let Some(s) = sel {
         let x0 = plot.left() + s as f32 * bw;
-        p.rect_filled(egui::Rect::from_min_max(pos2(x0, plot.top()), pos2(x0 + bw, plot.bottom())), 4.0, CARD_HI);
+        p.rect_filled(egui::Rect::from_min_max(pos2(x0, plot.top()), pos2(x0 + bw, plot.bottom())), 4.0, CARD_HI());
     }
     if curve[0].0 == EMPTY {
-        p.text(plot.center(), Align2::CENTER_CENTER, "Keine Kurve gespeichert", FontId::proportional(16.0), MUTED);
+        p.text(plot.center(), Align2::CENTER_CENTER, "Keine Kurve gespeichert", FontId::proportional(16.0), MUTED());
     } else {
         let mut pts = Vec::new();
         for (h, &(k, l)) in curve.iter().enumerate() {
@@ -1265,14 +1265,14 @@ fn curve_graph(ui: &mut egui::Ui, curve: &[(u16, u16); 24], sel: Option<usize>) 
                 pts.push(pos2(x0 + bw / 2.0, ky(k as f32)));
             }
         }
-        p.add(egui::Shape::line(pts.clone(), Stroke::new(2.0_f32, TEXT)));
+        p.add(egui::Shape::line(pts.clone(), Stroke::new(2.0_f32, TEXT())));
         for q in &pts {
-            p.circle_filled(*q, 3.0, TEXT);
+            p.circle_filled(*q, 3.0, TEXT());
         }
     }
-    p.line_segment([plot.left_bottom(), plot.right_bottom()], Stroke::new(1.0_f32, MUTED));
+    p.line_segment([plot.left_bottom(), plot.right_bottom()], Stroke::new(1.0_f32, MUTED()));
     for h in (0..24).step_by(3) {
-        p.text(pos2(plot.left() + h as f32 * bw + bw / 2.0, plot.bottom() + 6.0), Align2::CENTER_TOP, format!("{h}"), small.clone(), MUTED);
+        p.text(pos2(plot.left() + h as f32 * bw + bw / 2.0, plot.bottom() + 6.0), Align2::CENTER_TOP, format!("{h}"), small.clone(), MUTED());
     }
     if sel.is_some() && resp.clicked() {
         if let Some(pos) = resp.interact_pointer_pos() {

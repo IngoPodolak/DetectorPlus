@@ -180,7 +180,7 @@ pub fn set_ble_thread_start(f: fn()) {
 /// Called by the Android shell when the phone switches between light and dark.
 #[cfg(target_os = "android")]
 pub fn set_system_dark(dark: bool) {
-    let _ = dark;
+    theme::set_system_dark_hint(Some(dark));
 }
 
 /// Keeps the app out from under the status bar, the navigation bar and the

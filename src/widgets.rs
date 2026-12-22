@@ -7,8 +7,17 @@ use crate::graphics;
 use crate::theme::*;
 use eframe::egui::{self, Align2, Color32, FontId, RichText, Sense, Stroke, pos2, vec2};
 
-pub const GREY_TEXT: Color32 = Color32::from_rgb(0x99, 0x99, 0x99);
-pub const LIGHT_GREY: Color32 = Color32::from_rgb(0xb2, 0xb2, 0xb2);
+/// Grey secondary text (follows light/dark).
+#[allow(non_snake_case)]
+pub fn GREY_TEXT() -> Color32 {
+    if is_dark() { Color32::from_rgb(0x9e, 0x9e, 0x9e) } else { Color32::from_rgb(0x99, 0x99, 0x99) }
+}
+
+/// Light grey: detector name in headers, things that cannot be used.
+#[allow(non_snake_case)]
+pub fn LIGHT_GREY() -> Color32 {
+    if is_dark() { Color32::from_rgb(0x80, 0x80, 0x80) } else { Color32::from_rgb(0xb2, 0xb2, 0xb2) }
+}
 
 /// White settings card: line icon, title, grey value lines and a chevron.
 pub fn nav_card(ui: &mut egui::Ui, icon: graphics::Icon, name: &str, lines: &[String]) -> bool {
@@ -17,8 +26,8 @@ pub fn nav_card(ui: &mut egui::Ui, icon: graphics::Icon, name: &str, lines: &[St
     let (ix, tx_off, chev, f1, f2, top, step) = if phone { (30.0, 62.0, 22.0, 18.0, 15.0, 16.0, 22.0) } else { (64.0, 124.0, 56.0, 21.0, 18.0, 24.0, 27.0) };
     let w = ui.available_width();
     let wrap = (w - tx_off - chev - 16.0).max(80.0);
-    let galleys: Vec<_> = lines.iter().map(|l| ui.painter().layout(l.clone(), FontId::proportional(f2), GREY_TEXT, wrap)).collect();
-    let title = ui.painter().layout(name.to_string(), FontId::proportional(f1), TEXT, wrap);
+    let galleys: Vec<_> = lines.iter().map(|l| ui.painter().layout(l.clone(), FontId::proportional(f2), GREY_TEXT(), wrap)).collect();
+    let title = ui.painter().layout(name.to_string(), FontId::proportional(f1), TEXT(), wrap);
     let lines_h: f32 = galleys.iter().map(|g| g.size().y.max(step - 4.0) + 4.0).sum::<f32>().max(step);
     let h = top * 2.0 + title.size().y + 8.0 + lines_h;
     let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
@@ -28,26 +37,26 @@ pub fn nav_card(ui: &mut egui::Ui, icon: graphics::Icon, name: &str, lines: &[St
     if hov > 0.0 {
         p.rect_filled(r.translate(vec2(0.0, 3.0 * hov)).expand(1.0), 17.0, Color32::from_black_alpha((20.0 * hov) as u8));
     }
-    p.rect_filled(r, 16.0, CARD.lerp_to_gamma(Color32::from_rgb(0xfb, 0xfb, 0xfb), hov));
-    graphics::line_icon(p, pos2(r.left() + ix, r.top() + top + 26.0), icon, TEXT);
+    p.rect_filled(r, 16.0, CARD().lerp_to_gamma(CARD_HOVER(), hov));
+    graphics::line_icon(p, pos2(r.left() + ix, r.top() + top + 26.0), icon, TEXT());
     let tx = r.left() + tx_off;
     let ty = r.top() + top;
     let th = title.size().y;
-    p.galley(pos2(tx, ty), title, TEXT);
+    p.galley(pos2(tx, ty), title, TEXT());
     let mut y = ty + th + 8.0;
     for g in galleys {
         let gh = g.size().y;
-        p.galley(pos2(tx, y), g, GREY_TEXT);
+        p.galley(pos2(tx, y), g, GREY_TEXT());
         y += gh.max(step - 4.0) + 4.0;
     }
-    graphics::chevron(p, pos2(r.right() - chev + 4.0 * hov, r.center().y), TEXT, false);
+    graphics::chevron(p, pos2(r.right() - chev + 4.0 * hov, r.center().y), TEXT(), false);
     resp.clicked()
 }
 
 /// Thin "X" that closes the detector.
 pub fn close_x(ui: &mut egui::Ui) -> bool {
     let (xr, xresp) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::click());
-    let xs = Stroke::new(2.0_f32, if xresp.hovered() { MUTED } else { TEXT });
+    let xs = Stroke::new(2.0_f32, if xresp.hovered() { MUTED() } else { TEXT() });
     ui.painter().line_segment([xr.center() + vec2(-13.0, -13.0), xr.center() + vec2(13.0, 13.0)], xs);
     ui.painter().line_segment([xr.center() + vec2(-13.0, 13.0), xr.center() + vec2(13.0, -13.0)], xs);
     xresp.on_hover_text("Melder schließen").clicked()
@@ -66,7 +75,7 @@ pub fn page_header(ui: &mut egui::Ui, detector: &str, title_text: &str, intro: &
     let mut a = HeaderAction::None;
     ui.horizontal(|ui| {
         let (r, resp) = ui.allocate_exact_size(vec2(36.0, 40.0), Sense::click());
-        graphics::chevron(ui.painter(), r.center(), if resp.hovered() { MUTED } else { TEXT }, true);
+        graphics::chevron(ui.painter(), r.center(), if resp.hovered() { MUTED() } else { TEXT() }, true);
         if resp.on_hover_text("Zurück").clicked() {
             a = HeaderAction::Back;
         }
@@ -80,7 +89,7 @@ pub fn page_header(ui: &mut egui::Ui, detector: &str, title_text: &str, intro: &
     });
     let phone = compact(ui);
     ui.add_space(if phone { 4.0 } else { 14.0 });
-    ui.label(RichText::new(detector).size(if phone { 14.0 } else { 17.0 }).color(LIGHT_GREY));
+    ui.label(RichText::new(detector).size(if phone { 14.0 } else { 17.0 }).color(LIGHT_GREY()));
     ui.add_space(4.0);
     ui.label(title(title_text, title_size(ui, 30.0)));
     if !intro.is_empty() {
@@ -96,7 +105,7 @@ pub fn done_button(ui: &mut egui::Ui, label: &str, enabled: bool) -> bool {
     let mut clicked = false;
     ui.vertical_centered(|ui| {
         let w = ui.available_width().min(380.0);
-        let b = egui::Button::new(RichText::new(label).size(18.0).color(if enabled { TEXT } else { MUTED })).fill(if enabled { AMBER } else { CARD_HI }).corner_radius(26.0).min_size(vec2(w, 52.0));
+        let b = egui::Button::new(RichText::new(label).size(18.0).color(if enabled { ON_AMBER } else { MUTED() })).fill(if enabled { AMBER } else { CARD_HI() }).corner_radius(26.0).min_size(vec2(w, 52.0));
         clicked = ui.add_enabled(enabled, b).clicked();
     });
     clicked
@@ -106,9 +115,9 @@ pub fn done_button(ui: &mut egui::Ui, label: &str, enabled: bool) -> bool {
 /// original's "Meldername" field. Returns the text field's response.
 pub fn counted_field(ui: &mut egui::Ui, text: &mut String, max: usize, hint: &str, width: f32) -> egui::Response {
     let count = text.chars().count();
-    let col = if count >= max { AMBER_TEXT } else { GREY_TEXT };
+    let col = if count >= max { AMBER_TEXT() } else { GREY_TEXT() };
     let mut resp = None;
-    egui::Frame::new().fill(CARD_HI).corner_radius(24.0).inner_margin(egui::Margin { left: 18, right: 18, top: 10, bottom: 10 }).show(ui, |ui| {
+    egui::Frame::new().fill(CARD_HI()).corner_radius(24.0).inner_margin(egui::Margin { left: 18, right: 18, top: 10, bottom: 10 }).show(ui, |ui| {
         ui.set_width(width - 36.0);
         ui.horizontal(|ui| {
             let counter = format!("{count}/{max}");
@@ -123,7 +132,7 @@ pub fn counted_field(ui: &mut egui::Ui, text: &mut String, max: usize, hint: &st
 
 /// Secondary grey pill.
 pub fn grey_button(ui: &mut egui::Ui, label: &str) -> bool {
-    ui.add(egui::Button::new(RichText::new(label).size(16.0)).fill(CARD_HI).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked()
+    ui.add(egui::Button::new(RichText::new(label).size(16.0)).fill(CARD_HI()).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked()
 }
 
 /// Section title inside a page.
@@ -135,7 +144,7 @@ pub fn section(ui: &mut egui::Ui, text: &str) {
 
 /// Grey help text.
 pub fn info(ui: &mut egui::Ui, text: &str) {
-    ui.label(RichText::new(text).size(15.5).color(MUTED));
+    ui.label(RichText::new(text).size(15.5).color(MUTED()));
 }
 
 /// A white card that fills the width.
@@ -181,13 +190,13 @@ pub fn option_list<T: PartialEq + Copy>(ui: &mut egui::Ui, v: &mut T, opts: &[(T
         let w = ui.available_width();
         let (r, resp) = ui.allocate_exact_size(vec2(w, 52.0), Sense::click());
         let p = ui.painter();
-        p.rect_filled(r, 12.0, if resp.hovered() { Color32::from_rgb(0xfb, 0xfb, 0xfb) } else { CARD });
+        p.rect_filled(r, 12.0, if resp.hovered() { CARD_HOVER() } else { CARD() });
         let c = pos2(r.left() + 30.0, r.center().y);
-        p.circle_stroke(c, 10.0, Stroke::new(1.5_f32, TEXT));
+        p.circle_stroke(c, 10.0, Stroke::new(1.5_f32, TEXT()));
         if *v == *o {
-            p.circle_filled(c, 6.0, AMBER_TEXT);
+            p.circle_filled(c, 6.0, AMBER_TEXT());
         }
-        p.text(pos2(r.left() + 56.0, r.center().y), Align2::LEFT_CENTER, text, FontId::proportional(17.0), TEXT);
+        p.text(pos2(r.left() + 56.0, r.center().y), Align2::LEFT_CENTER, text, FontId::proportional(17.0), TEXT());
         if resp.clicked() {
             *v = *o;
         }
@@ -201,13 +210,13 @@ pub fn check_row(ui: &mut egui::Ui, on: &mut bool, text: &str, enabled: bool) ->
     let w = ui.available_width();
     let (r, resp) = ui.allocate_exact_size(vec2(w, 48.0), if enabled { Sense::click() } else { Sense::hover() });
     let p = ui.painter();
-    p.rect_filled(r, 12.0, if resp.hovered() && enabled { Color32::from_rgb(0xfb, 0xfb, 0xfb) } else { CARD });
+    p.rect_filled(r, 12.0, if resp.hovered() && enabled { CARD_HOVER() } else { CARD() });
     let b = egui::Rect::from_center_size(pos2(r.left() + 30.0, r.center().y), vec2(20.0, 20.0));
-    let col = if enabled { TEXT } else { LIGHT_GREY };
+    let col = if enabled { TEXT() } else { LIGHT_GREY() };
     if *on {
-        p.rect_filled(b, 4.0, if enabled { AMBER } else { CARD_HI });
-        p.line_segment([b.left_center() + vec2(4.0, 0.0), b.center_bottom() + vec2(-1.0, -5.0)], Stroke::new(2.0_f32, TEXT));
-        p.line_segment([b.center_bottom() + vec2(-1.0, -5.0), b.right_top() + vec2(-4.0, 5.0)], Stroke::new(2.0_f32, TEXT));
+        p.rect_filled(b, 4.0, if enabled { AMBER } else { CARD_HI() });
+        p.line_segment([b.left_center() + vec2(4.0, 0.0), b.center_bottom() + vec2(-1.0, -5.0)], Stroke::new(2.0_f32, if enabled { ON_AMBER } else { TEXT() }));
+        p.line_segment([b.center_bottom() + vec2(-1.0, -5.0), b.right_top() + vec2(-4.0, 5.0)], Stroke::new(2.0_f32, if enabled { ON_AMBER } else { TEXT() }));
     } else {
         p.rect_stroke(b, 4.0, Stroke::new(1.5_f32, col), egui::StrokeKind::Inside);
     }
@@ -245,7 +254,7 @@ pub fn lamp_row(ui: &mut egui::Ui, text: &str, lit: bool, checked: bool, enabled
     let hov_box = ui.ctx().animate_bool_with_time(resp.id.with("hovc"), cresp.hovered() && enabled, 0.12);
     let glow = ui.ctx().animate_bool_with_time(resp.id.with("lit"), lit, 0.25);
     let p = ui.painter();
-    let fill = CARD.lerp_to_gamma(Color32::from_rgb(0xff, 0xf7, 0xdc), glow).lerp_to_gamma(Color32::from_rgb(0xfb, 0xfb, 0xfb), hov_row * (1.0 - glow));
+    let fill = CARD().lerp_to_gamma(AMBER_GLOW(), glow).lerp_to_gamma(CARD_HOVER(), hov_row * (1.0 - glow));
     p.rect_filled(r, 12.0, fill);
     if checked {
         p.rect_stroke(r, 12.0, Stroke::new(1.5_f32, AMBER), egui::StrokeKind::Inside);
@@ -256,20 +265,20 @@ pub fn lamp_row(ui: &mut egui::Ui, text: &str, lit: bool, checked: bool, enabled
         let pulse = (ui.input(|i| i.time) * 3.0).sin() as f32 * 0.5 + 0.5;
         p.circle_filled(bc, (14.0 + 4.0 * pulse) * glow, AMBER.gamma_multiply(0.35 * glow));
     }
-    graphics::pictogram(p, bc, graphics::Pic::Bulb, if enabled { TEXT } else { LIGHT_GREY }, 0.85 * (1.0 + 0.12 * hov_row));
+    graphics::pictogram(p, bc, graphics::Pic::Bulb, if enabled { TEXT() } else { LIGHT_GREY() }, 0.85 * (1.0 + 0.12 * hov_row));
     if glow > 0.0 {
         p.circle_filled(bc + vec2(0.0, -2.5), 5.0 * glow, AMBER);
     }
-    let col = if enabled { TEXT } else { LIGHT_GREY };
+    let col = if enabled { TEXT() } else { LIGHT_GREY() };
     let tx = r.left() + 60.0;
     p.text(pos2(tx, r.center().y - 10.0), Align2::LEFT_CENTER, text, FontId::proportional(if phone { 16.0 } else { 17.0 }), col);
     let hint = if lit { "leuchtet – erneut antippen zum Ausschalten" } else { "antippen, damit sie leuchtet" };
-    p.text(pos2(tx, r.center().y + 11.0), Align2::LEFT_CENTER, hint, FontId::proportional(13.0), if lit { AMBER_TEXT } else { GREY_TEXT });
+    p.text(pos2(tx, r.center().y + 11.0), Align2::LEFT_CENTER, hint, FontId::proportional(13.0), if lit { AMBER_TEXT() } else { GREY_TEXT() });
     // check box
     let b = egui::Rect::from_center_size(cbox.center(), vec2(24.0, 24.0) * (1.0 + 0.12 * hov_box));
     if checked {
-        p.rect_filled(b, 5.0, if enabled { AMBER } else { CARD_HI });
-        p.line(vec![b.center() + vec2(-6.0, 0.0), b.center() + vec2(-1.5, 4.5), b.center() + vec2(6.0, -5.0)], Stroke::new(2.2_f32, TEXT));
+        p.rect_filled(b, 5.0, if enabled { AMBER } else { CARD_HI() });
+        p.line(vec![b.center() + vec2(-6.0, 0.0), b.center() + vec2(-1.5, 4.5), b.center() + vec2(6.0, -5.0)], Stroke::new(2.2_f32, if enabled { ON_AMBER } else { TEXT() }));
     } else {
         p.rect_stroke(b, 5.0, Stroke::new(1.6_f32, col), egui::StrokeKind::Inside);
     }
@@ -292,16 +301,16 @@ pub fn toggle_row(ui: &mut egui::Ui, on: &mut bool, text: &str, sub: &str) -> bo
     let h = if sub.is_empty() { 56.0 } else { 78.0 };
     let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
     let p = ui.painter();
-    p.rect_filled(r, 12.0, if resp.hovered() { Color32::from_rgb(0xfb, 0xfb, 0xfb) } else { CARD });
-    p.text(pos2(r.left() + 20.0, r.top() + 18.0), Align2::LEFT_TOP, text, FontId::proportional(18.0), TEXT);
+    p.rect_filled(r, 12.0, if resp.hovered() { CARD_HOVER() } else { CARD() });
+    p.text(pos2(r.left() + 20.0, r.top() + 18.0), Align2::LEFT_TOP, text, FontId::proportional(18.0), TEXT());
     if !sub.is_empty() {
-        p.text(pos2(r.left() + 20.0, r.top() + 44.0), Align2::LEFT_TOP, sub, FontId::proportional(15.0), GREY_TEXT);
+        p.text(pos2(r.left() + 20.0, r.top() + 44.0), Align2::LEFT_TOP, sub, FontId::proportional(15.0), GREY_TEXT());
     }
     let s = egui::Rect::from_center_size(pos2(r.right() - 48.0, r.center().y), vec2(52.0, 30.0));
-    p.rect_filled(s, 15.0, if *on { AMBER } else { CARD_HI });
+    p.rect_filled(s, 15.0, if *on { AMBER } else { CARD_HI() });
     let k = if *on { s.right() - 15.0 } else { s.left() + 15.0 };
     p.circle_filled(pos2(k, s.center().y), 12.0, Color32::WHITE);
-    p.text(pos2(s.left() - 12.0, s.center().y), Align2::RIGHT_CENTER, if *on { "EIN" } else { "AUS" }, FontId::proportional(15.0), MUTED);
+    p.text(pos2(s.left() - 12.0, s.center().y), Align2::RIGHT_CENTER, if *on { "EIN" } else { "AUS" }, FontId::proportional(15.0), MUTED());
     ui.add_space(4.0);
     if resp.clicked() {
         *on = !*on;
@@ -357,10 +366,10 @@ pub fn zone_dot(ui: &mut egui::Ui, z: Option<u8>) {
     match z {
         Some(z) => {
             ui.painter().circle_filled(r.center(), 12.0, zone_color(z));
-            ui.painter().text(r.center(), Align2::CENTER_CENTER, z.to_string(), FontId::proportional(13.0), TEXT);
+            ui.painter().text(r.center(), Align2::CENTER_CENTER, z.to_string(), FontId::proportional(13.0), ON_AMBER);
         }
         None => {
-            ui.painter().circle_stroke(r.center(), 11.0, Stroke::new(1.5_f32, LIGHT_GREY));
+            ui.painter().circle_stroke(r.center(), 11.0, Stroke::new(1.5_f32, LIGHT_GREY()));
         }
     }
 }

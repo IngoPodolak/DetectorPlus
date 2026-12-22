@@ -98,10 +98,18 @@ pub struct DetectorApp {
     drawer_open: bool,
     /// time the current page was shown, for the gentle fade-in
     page_shown_at: f64,
+    /// the light/dark choice is saved for the next start (not in screenshot runs)
+    save_theme: bool,
 }
 
 impl DetectorApp {
     pub fn new(screenshot: Option<std::path::PathBuf>, start: Option<String>, view: View) -> Self {
+        // light/dark: `--theme hell|dunkel|system` or DETECTOR_THEME for this run,
+        // otherwise the saved choice; screenshot runs are light unless asked
+        let asked = theme_from_args();
+        let saved = if screenshot.is_none() { load_saved() } else { None };
+        set_mode(asked.or(saved).unwrap_or(if screenshot.is_some() { Darstellung::Hell } else { Darstellung::System }));
+        let save_theme = screenshot.is_none() && asked.is_none();
         let mut detectors = DetectorTool::new();
         let mut ir = IrTool::new();
         ir.persist = screenshot.is_none();
@@ -197,6 +205,7 @@ impl DetectorApp {
             pending_help,
             drawer_open,
             page_shown_at: 0.0,
+            save_theme,
         }
     }
 
@@ -256,7 +265,7 @@ impl DetectorApp {
     fn list_header(&mut self, ui: &mut egui::Ui) {
         let landscape = landscape_ctx(ui.ctx());
         if !landscape {
-            ui.label(crate::theme::title(format!("Projektname: {}", self.project), title_size(ui, 30.0)).color(Color32::from_rgb(0x4c, 0x4c, 0x4c)));
+            ui.label(crate::theme::title(format!("Projektname: {}", self.project), title_size(ui, 30.0)).color(STRONG_GREY()));
             ui.add_space(if compact(ui) { 8.0 } else { 18.0 });
         }
         let fs = title_size(ui, 24.0);
@@ -265,7 +274,7 @@ impl DetectorApp {
                 // smartphone sideways: project name next to the tabs to save height
                 let p = format!("Projekt: {}", self.project);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(RichText::new(p).size(15.0).family(bold()).color(Color32::from_rgb(0x4c, 0x4c, 0x4c)));
+                    ui.label(RichText::new(p).size(15.0).family(bold()).color(STRONG_GREY()));
                     ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| self.list_tabs(ui, fs));
                 });
             } else {
@@ -280,10 +289,10 @@ impl DetectorApp {
         {
             for (p, name) in [(Page::Bluetooth, "Bluetooth®"), (Page::Ir, "IR")] {
                 let sel = self.page == p;
-                let g = ui.painter().layout_no_wrap(name.to_string(), crate::theme::bold_font(fs), TEXT);
+                let g = ui.painter().layout_no_wrap(name.to_string(), crate::theme::bold_font(fs), TEXT());
                 let (r, resp) = ui.allocate_exact_size(vec2(g.size().x + 40.0, h), Sense::click());
                 let painter = ui.painter();
-                let col = if sel { Color32::from_rgb(0x4c, 0x4c, 0x4c) } else { Color32::from_rgb(0xb2, 0xb2, 0xb2) };
+                let col = if sel { STRONG_GREY() } else { crate::widgets::LIGHT_GREY() };
                 painter.text(r.center_top() + vec2(0.0, h * 0.375), Align2::CENTER_CENTER, name, crate::theme::bold_font(fs), col);
                 if sel {
                     painter.rect_filled(egui::Rect::from_min_max(egui::pos2(r.left(), r.bottom() - 4.0), r.right_bottom()), 0.0, AMBER);
@@ -305,7 +314,7 @@ impl DetectorApp {
                 let y = r.center().y + k as f32 * 8.0;
                 // the lines spread a little under the pointer
                 let half = 13.0 + if k == 0 { 0.0 } else { 2.0 * hov };
-                ui.painter().line_segment([pos2(r.center().x - half, y), pos2(r.center().x + half, y)], Stroke::new(3.4_f32, TEXT));
+                ui.painter().line_segment([pos2(r.center().x - half, y), pos2(r.center().x + half, y)], Stroke::new(3.4_f32, TEXT()));
             }
             if resp.on_hover_text("Menü").clicked() {
                 self.drawer_open = !self.drawer_open;
@@ -313,7 +322,7 @@ impl DetectorApp {
             // back arrow (also Esc and the mouse's back button)
             let can_back = self.can_go_back();
             let (r, resp) = ui.allocate_exact_size(vec2(40.0, 40.0), if can_back { Sense::click() } else { Sense::hover() });
-            let col = if !can_back { Color32::from_rgb(0xd0, 0xd0, 0xd0) } else if resp.hovered() { MUTED } else { TEXT };
+            let col = if !can_back { DISABLED() } else if resp.hovered() { MUTED() } else { TEXT() };
             graphics::chevron(ui.painter(), r.center(), col, true);
             if can_back && resp.on_hover_text("Zurück").clicked() {
                 self.go_back();
@@ -334,11 +343,11 @@ impl DetectorApp {
                     crate::help::mark(ui, k);
                 }
                 if !compact(ui) {
-                    ui.label(RichText::new("Detector+").color(MUTED));
+                    ui.label(RichText::new("Detector+").color(MUTED()));
                 }
                 if !self.ble_state.is_empty() && !compact(ui) {
                     ui.add_space(16.0);
-                    ui.label(RichText::new(&self.ble_state).small().color(MUTED));
+                    ui.label(RichText::new(&self.ble_state).small().color(MUTED()));
                 }
             });
         });
@@ -390,7 +399,7 @@ impl DetectorApp {
                 ui.label(title("Detector+", title_size(ui, 32.0)));
                 ui.add_space(2.0);
                 let state = if self.cloud.logged_in() { "Angemeldet · alle Funktionen" } else { "Ohne Anmeldung · Bluetooth®- und Infrarot-Funktionen" };
-                ui.label(RichText::new(state).size(if phone { 14.0 } else { 15.5 }).color(crate::widgets::GREY_TEXT));
+                ui.label(RichText::new(state).size(if phone { 14.0 } else { 15.5 }).color(crate::widgets::GREY_TEXT()));
                 ui.add_space(if phone { 10.0 } else { 18.0 });
                 let items: [(graphics::Pic, &str, &str); 7] = [
                     (graphics::Pic::Dome, "Bluetooth®-Melder", "Melder in der Nähe suchen, verbinden und einstellen"),
@@ -449,9 +458,10 @@ impl DetectorApp {
         let mut go: Option<Page> = None;
         let mut view: Option<View> = None;
         let mut turn = false;
+        let mut look: Option<Darstellung> = None;
         egui::Area::new(egui::Id::new("drawer")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
             ui.painter().rect_filled(rect.translate(vec2(3.0, 0.0)), 0.0, Color32::from_black_alpha((30.0 * ease) as u8));
-            ui.painter().rect_filled(rect, 0.0, BG);
+            ui.painter().rect_filled(rect, 0.0, BG());
             ui.set_clip_rect(rect);
             let inner = rect.shrink2(vec2(16.0, 14.0));
             ui.allocate_new_ui(egui::UiBuilder::new().max_rect(inner), |ui| {
@@ -462,7 +472,7 @@ impl DetectorApp {
                         graphics::app_mark(ui.painter(), r);
                         ui.label(title("Detector+", 22.0));
                     });
-                    ui.label(RichText::new(format!("Projekt: {}", self.project)).size(14.0).color(crate::widgets::GREY_TEXT));
+                    ui.label(RichText::new(format!("Projekt: {}", self.project)).size(14.0).color(crate::widgets::GREY_TEXT()));
                     ui.add_space(10.0);
                     let entries: [(graphics::Pic, &str, Page); 8] = [
                         (graphics::Pic::Home, "Startseite", Page::Start),
@@ -481,7 +491,7 @@ impl DetectorApp {
                     }
                     ui.add_space(10.0);
                     ui.separator();
-                    ui.label(RichText::new("Ansicht").size(14.0).color(crate::widgets::GREY_TEXT));
+                    ui.label(RichText::new("Ansicht").size(14.0).color(crate::widgets::GREY_TEXT()));
                     for v in [View::Phone, View::PhoneLandscape, View::Tablet, View::TabletPortrait] {
                         if ui.radio(self.view == v, v.label()).clicked() {
                             view = Some(v);
@@ -489,6 +499,14 @@ impl DetectorApp {
                     }
                     if ui.button("Gerät drehen (hochkant ↔ quer)").clicked() {
                         turn = true;
+                    }
+                    ui.add_space(10.0);
+                    ui.separator();
+                    ui.label(RichText::new("Darstellung").size(14.0).color(crate::widgets::GREY_TEXT()));
+                    for m in Darstellung::ALL {
+                        if ui.radio(mode() == m, m.label()).clicked() {
+                            look = Some(m);
+                        }
                     }
                 });
             });
@@ -501,6 +519,10 @@ impl DetectorApp {
             self.view = v;
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(v.size().into()));
             self.drawer_open = false;
+        }
+        if let Some(m) = look {
+            // the menu stays open, so the new look is seen at once
+            self.set_look(ctx, m);
         }
         if turn {
             self.view = self.view.turned();
@@ -523,7 +545,7 @@ impl DetectorApp {
                         self.project = p.clone();
                     }
                     if sel {
-                        ui.label(RichText::new("aktiv").small().color(AMBER_TEXT));
+                        ui.label(RichText::new("aktiv").small().color(AMBER_TEXT()));
                     }
                 });
             }
@@ -542,7 +564,7 @@ impl DetectorApp {
             ui.set_width(ui.available_width());
             ui.label(RichText::new("Eingestellte Melder").size(18.0).strong());
             if self.detectors.configured.is_empty() {
-                ui.label(RichText::new("Noch keine Melder übertragen.").color(MUTED));
+                ui.label(RichText::new("Noch keine Melder übertragen.").color(MUTED()));
             }
             for n in &self.detectors.configured {
                 ui.label(format!("✔ {n}"));
@@ -553,7 +575,7 @@ impl DetectorApp {
             ui.set_width(ui.available_width());
             ui.label(RichText::new("Meine Vorlagen").size(18.0).strong());
             if self.detectors.templates.is_empty() {
-                ui.label(RichText::new("Speichere bei einem Melder unter „Info“ eine Vorlage, um Einstellungen auf andere Melder derselben Technik zu übertragen.").color(MUTED));
+                ui.label(RichText::new("Speichere bei einem Melder unter „Info“ eine Vorlage, um Einstellungen auf andere Melder derselben Technik zu übertragen.").color(MUTED()));
             }
             let mut del = None;
             for (k, (n, kind, _)) in self.detectors.templates.iter().enumerate() {
@@ -585,7 +607,7 @@ impl DetectorApp {
         let (country, _, phone) = crate::help::SUPPORT[self.support_country.min(crate::help::SUPPORT.len() - 1)];
         ui.horizontal(|ui| {
             let (r, resp) = ui.allocate_exact_size(vec2(36.0, 40.0), Sense::click());
-            graphics::chevron(ui.painter(), r.center(), if resp.hovered() { MUTED } else { TEXT }, true);
+            graphics::chevron(ui.painter(), r.center(), if resp.hovered() { MUTED() } else { TEXT() }, true);
             if resp.on_hover_text("Zurück").clicked() {
                 self.support_phone = false;
             }
@@ -597,7 +619,7 @@ impl DetectorApp {
         ui.add_space(14.0);
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new(country).size(15.0).color(crate::widgets::GREY_TEXT));
+            ui.label(RichText::new(country).size(15.0).color(crate::widgets::GREY_TEXT()));
             ui.label(RichText::new(phone).size(24.0).family(bold()));
             ui.add_space(8.0);
             ui.horizontal_wrapped(|ui| {
@@ -619,10 +641,30 @@ impl DetectorApp {
             ui.label(RichText::new(format!("Detector+ {}", env!("CARGO_PKG_VERSION"))).size(18.0).family(bold()));
             ui.label("Bluetooth®-Melder (230 V und DALI-2) einstellen, Firmware aktualisieren und Infrarot-Melder über einen BLE-IR-Adapter ansprechen.");
             ui.add_space(6.0);
-            ui.label(RichText::new("Bluetooth®-Melder: echte Verbindung, Demo-Melder zum Ausprobieren.").color(MUTED));
-            ui.label(RichText::new("Infrarot: echte Verbindung zum BLE-IR-Adapter, 41-400/41-700 und alle Universal-RC-Melder.").color(MUTED));
-            ui.label(RichText::new("Unabhängiges Projekt, nicht vom Hersteller der Melder.").color(MUTED));
+            ui.label(RichText::new("Bluetooth®-Melder: echte Verbindung, Demo-Melder zum Ausprobieren.").color(MUTED()));
+            ui.label(RichText::new("Infrarot: echte Verbindung zum BLE-IR-Adapter, 41-400/41-700 und alle Universal-RC-Melder.").color(MUTED()));
+            ui.label(RichText::new("Unabhängiges Projekt, nicht vom Hersteller der Melder.").color(MUTED()));
         });
+        // light / dark look (also in the side menu)
+        ui.add_space(18.0);
+        ui.label(title("Darstellung", title_size(ui, 26.0)));
+        ui.add_space(4.0);
+        let mut look = None;
+        card_frame().show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                for m in Darstellung::ALL {
+                    if ui.radio(mode() == m, m.label()).clicked() {
+                        look = Some(m);
+                    }
+                    ui.add_space(12.0);
+                }
+            });
+            ui.label(RichText::new("„System“ folgt der Einstellung des Geräts (hell oder dunkel).").color(MUTED()));
+        });
+        if let Some(m) = look {
+            self.set_look(ui.ctx(), m);
+        }
         // customer service (MenuInfoCustomerServiceViewModel): contact,
         // e-mail and website of the detectors' manufacturer per country
         ui.add_space(18.0);
@@ -655,6 +697,15 @@ impl DetectorApp {
             crate::cloud::open_url(crate::help::SUPPORT_WEBSITE);
         }
         ui.add_space(10.0);
+    }
+
+    /// Light / dark / system chosen: switch at once and remember it.
+    fn set_look(&mut self, ctx: &egui::Context, m: Darstellung) {
+        set_mode(m);
+        if self.save_theme {
+            save(m);
+        }
+        crate::theme::sync(ctx);
     }
 
     fn handle_screenshot(&mut self, ctx: &egui::Context) {
@@ -692,6 +743,8 @@ impl DetectorApp {
 
 impl eframe::App for DetectorApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // light/dark follows the choice and (for "System") the system theme
+        crate::theme::sync(ctx);
         self.handle_screenshot(ctx);
         if let Some(k) = self.pending_help.take() {
             crate::help::open(ctx, &k);
@@ -708,12 +761,12 @@ impl eframe::App for DetectorApp {
         let phone = compact_ctx(ctx);
         let side: i8 = if phone { 12 } else { 40 };
         egui::TopBottomPanel::top("top")
-            .frame(egui::Frame::new().fill(SIDEBAR).inner_margin(egui::Margin::symmetric(if phone { 8 } else { 26 }, 4)))
+            .frame(egui::Frame::new().fill(SIDEBAR()).inner_margin(egui::Margin::symmetric(if phone { 8 } else { 26 }, 4)))
             .show(ctx, |ui| self.top_bar(ui));
         // a new page fades in gently
         let fade = ((ctx.input(|i| i.time) - self.page_shown_at) / 0.22).clamp(0.0, 1.0) as f32;
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: side, right: side, top: 10, bottom: if phone { 10 } else { 20 } }))
+            .frame(egui::Frame::new().fill(BG()).inner_margin(egui::Margin { left: side, right: side, top: 10, bottom: if phone { 10 } else { 20 } }))
             .show(ctx, |ui| {
                 ui.set_opacity(0.35 + 0.65 * fade);
                 self.page_ui(ui)
@@ -780,6 +833,14 @@ impl DetectorApp {
     }
 }
 
+/// Look asked for at start: `--theme hell|dunkel|system` on the command line
+/// or the environment variable DETECTOR_THEME (for screenshots and tests).
+fn theme_from_args() -> Option<Darstellung> {
+    let args: Vec<String> = std::env::args().collect();
+    let arg = args.iter().position(|a| a == "--theme").and_then(|i| args.get(i + 1)).and_then(|s| Darstellung::from_key(s));
+    arg.or_else(|| std::env::var("DETECTOR_THEME").ok().and_then(|s| Darstellung::from_key(&s)))
+}
+
 /// One white card of the start page: pictogram, bold title, grey line and a
 /// small arrow. Cards slide in one after the other when the page opens; under
 /// the pointer the pictogram grows and the card lifts a little.
@@ -788,8 +849,8 @@ fn start_card(ui: &mut egui::Ui, k: usize, pic: graphics::Pic, title_text: &str,
     let w = ui.available_width();
     let (ix, tx, f1, f2) = if phone { (34.0, 70.0, 16.5, 13.0) } else { (48.0, 92.0, 18.0, 14.5) };
     let wrap = (w - tx - 40.0).max(80.0);
-    let g1 = ui.painter().layout(title_text.to_string(), FontId::new(f1, bold()), TEXT, wrap);
-    let g2 = ui.painter().layout(sub.to_string(), FontId::proportional(f2), crate::widgets::GREY_TEXT, wrap);
+    let g1 = ui.painter().layout(title_text.to_string(), FontId::new(f1, bold()), TEXT(), wrap);
+    let g2 = ui.painter().layout(sub.to_string(), FontId::proportional(f2), crate::widgets::GREY_TEXT(), wrap);
     let h = (g1.size().y + g2.size().y + if phone { 30.0 } else { 40.0 }).max(if phone { 66.0 } else { 82.0 });
     let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
     // entrance: fade and slide up, one card after the other
@@ -799,19 +860,19 @@ fn start_card(ui: &mut egui::Ui, k: usize, pic: graphics::Pic, title_text: &str,
     let hov = ui.ctx().animate_bool_with_time(resp.id.with("hover"), resp.hovered(), 0.15);
     let p = ui.painter();
     p.rect_filled(r.translate(vec2(0.0, 2.0 + 2.0 * hov)), 18.0, Color32::from_black_alpha(((8.0 + 16.0 * hov) * ease) as u8));
-    p.rect_filled(r, 18.0, CARD.gamma_multiply(ease));
+    p.rect_filled(r, 18.0, CARD().gamma_multiply(ease));
     let ic = pos2(r.left() + ix, r.center().y);
     if hov > 0.0 {
         p.circle_filled(ic, 22.0 * hov, AMBER.gamma_multiply(0.25 * hov * ease));
     }
-    graphics::pictogram(p, ic, pic, TEXT.gamma_multiply(ease), 1.05 * (1.0 + 0.22 * hov));
+    graphics::pictogram(p, ic, pic, TEXT().gamma_multiply(ease), 1.05 * (1.0 + 0.22 * hov));
     let ty = r.center().y - (g1.size().y + 4.0 + g2.size().y) / 2.0;
     let g1h = g1.size().y;
-    p.galley(pos2(r.left() + tx, ty), g1, TEXT.gamma_multiply(ease));
-    p.galley(pos2(r.left() + tx, ty + g1h + 4.0), g2, crate::widgets::GREY_TEXT.gamma_multiply(ease));
+    p.galley(pos2(r.left() + tx, ty), g1, TEXT().gamma_multiply(ease));
+    p.galley(pos2(r.left() + tx, ty + g1h + 4.0), g2, crate::widgets::GREY_TEXT().gamma_multiply(ease));
     // small arrow, moves right under the pointer
     let cx = r.right() - 24.0 + 4.0 * hov;
-    let s = Stroke::new(1.4_f32, crate::widgets::GREY_TEXT.gamma_multiply(ease));
+    let s = Stroke::new(1.4_f32, crate::widgets::GREY_TEXT().gamma_multiply(ease));
     p.line_segment([pos2(cx - 3.0, r.center().y - 6.0), pos2(cx + 2.0, r.center().y)], s);
     p.line_segment([pos2(cx + 2.0, r.center().y), pos2(cx - 3.0, r.center().y + 6.0)], s);
     resp.clicked()
@@ -828,14 +889,14 @@ fn drawer_entry(ui: &mut egui::Ui, k: usize, pic: graphics::Pic, name: &str, act
     let hov = ui.ctx().animate_bool_with_time(resp.id.with("hover"), resp.hovered(), 0.12);
     let p = ui.painter();
     if active || hov > 0.0 {
-        p.rect_filled(r, 12.0, if active { CARD } else { CARD.gamma_multiply(hov) });
+        p.rect_filled(r, 12.0, if active { CARD() } else { CARD().gamma_multiply(hov) });
     }
     if active {
         p.rect_filled(egui::Rect::from_min_size(r.left_top() + vec2(0.0, 10.0), vec2(4.0, r.height() - 20.0)), 2.0, AMBER);
     }
     let ic = pos2(r.left() + 30.0, r.center().y);
     p.circle_filled(ic, 19.0 * (1.0 + 0.15 * hov), if active { AMBER } else { AMBER.gamma_multiply(0.18 + 0.5 * hov) });
-    graphics::pictogram(p, ic, pic, TEXT.gamma_multiply(a), 0.8 * (1.0 + 0.25 * hov));
-    p.text(pos2(r.left() + 62.0 + 3.0 * hov, r.center().y), Align2::LEFT_CENTER, name, FontId::new(16.5, if active { bold() } else { egui::FontFamily::Proportional }), TEXT.gamma_multiply(a));
+    graphics::pictogram(p, ic, pic, (if active { ON_AMBER } else { TEXT() }).gamma_multiply(a), 0.8 * (1.0 + 0.25 * hov));
+    p.text(pos2(r.left() + 62.0 + 3.0 * hov, r.center().y), Align2::LEFT_CENTER, name, FontId::new(16.5, if active { bold() } else { egui::FontFamily::Proportional }), TEXT().gamma_multiply(a));
     resp.clicked()
 }

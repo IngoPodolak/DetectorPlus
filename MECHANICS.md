@@ -277,6 +277,34 @@ One telegram sequence at a time; further ones wait in a queue (original: one-slo
   runs around the selected detector card (one turn ≈ 3.6 s).
 - Start options: `--page start|menu|demo|melder-auswahl|x:werkzeuge|x:name`.
 
+## Darstellung (Hell/Dunkel/System) (rebuild choice, asked for by the person)
+- The original app is light only. Asked for: a dark mode in the settings, "Hell / Dunkel / System".
+- Chosen in the side menu (section "Darstellung" under "Ansicht") and on Info → "Darstellung"; default
+  "System". Switches the whole UI at once, no restart. Saved in `darstellung.txt` (`hell|dunkel|system`)
+  in the app's data folder and read at start.
+- "System" follows the device: on desktop the theme eframe reports, on Android the hint the Android
+  shell sets with `theme::set_system_dark_hint(Some(dark))` (wins when set). Checked every frame,
+  switched only when it changed.
+- Light = the original's colours unchanged. Dark: page #121212, cards #1E1E1E, grey pills #2A2A2A,
+  lines #333333, text #ECECEC, grey text #9A9A9A; amber stays #FFC73C with dark text (#1A1A1A) on amber
+  buttons, ticks, chips and the tools menu; amber text on dark is lighter (#FFCF5A). Selected/pressed
+  standard controls use a deeper amber (#7A5C10) so the light text stays readable.
+- Start option `--theme hell|dunkel|system` (or environment variable `DETECTOR_THEME`) for this run only,
+  not saved. Screenshot runs (`--screenshot`) are light unless asked and never save the choice.
+
+## Platforms and packages (rebuild choices)
+- Windows, macOS (Apple Silicon + Intel), Linux (.tar.gz, .deb via cargo-deb, Flatpak with the
+  Freedesktop 25.08 runtime; file dialogs through the desktop portal) and Android (.apk), built by
+  `.github/workflows/release.yml`; a tag `v…` makes a GitHub release.
+- Android: Gradle project `android/gradle` with `MainActivity` (a NativeActivity) around the Rust
+  library `android/` (cargo-ndk, arm64). The activity starts the Bluetooth bridge (jni-utils +
+  btleplug Java parts, copied in at build time) on the Java main thread, asks for BLUETOOTH_SCAN /
+  BLUETOOTH_CONNECT (Android 12+) or location (older), and reports the system bar / keyboard sizes
+  (kept free as empty margins) and light/dark. Bluetooth threads are attached to the Java VM.
+  Rendering uses wgpu (Vulkan); the OpenGL path showed broken letters on a Pixel 10 Pro.
+- Android limits: no file open/save dialogs yet; every build has a newly made signing key, so an
+  older install has to be removed before installing a new APK.
+
 ## Real detector list
 - Calm list (rebuild choice): signal smoothed over 4 s, order re-checked every 4 s, neighbours swap only
   with 6 dB difference; nothing moves while a detector is selected (second click deselects).

@@ -353,7 +353,7 @@ impl ToolPages {
         widgets::card(ui, |ui| {
             widgets::info(ui, "Mit einem PIN-Code kann nur verbinden, wer den Code kennt. Erlaubt sind die Zahlen 1000 bis 9999.");
             ui.add_space(6.0);
-            ui.add(egui::TextEdit::singleline(&mut self.pin).hint_text("Neuer PIN-Code").password(true).desired_width(180.0).background_color(CARD_HI).margin(vec2(10.0, 8.0)));
+            ui.add(egui::TextEdit::singleline(&mut self.pin).hint_text("Neuer PIN-Code").password(true).desired_width(180.0).background_color(CARD_HI()).margin(vec2(10.0, 8.0)));
             self.pin.retain(|ch| ch.is_ascii_digit());
             self.pin.truncate(4);
         });
@@ -363,11 +363,11 @@ impl ToolPages {
             ui.label(RichText::new("Bitte eine Zahl von 1000 bis 9999 eingeben.").color(CORAL));
         }
         ui.horizontal(|ui| {
-            if ui.add_enabled(valid && !c.is_busy(), egui::Button::new(RichText::new("PIN setzen").size(16.0)).fill(AMBER).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
+            if ui.add_enabled(valid && !c.is_busy(), egui::Button::new(RichText::new("PIN setzen").size(16.0).color(ON_AMBER)).fill(AMBER).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
                 let b = v.to_le_bytes();
                 c.job(&format!("pin:{}", self.pin), Flow::Send { ty: 307, payload: vec![1, b[0], b[1]], reply: Some(308) }, c.data.clone());
             }
-            if ui.add_enabled(!c.is_busy(), egui::Button::new(RichText::new("PIN entfernen").size(16.0)).fill(CARD_HI).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
+            if ui.add_enabled(!c.is_busy(), egui::Button::new(RichText::new("PIN entfernen").size(16.0)).fill(CARD_HI()).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
                 c.job("pin_off", Flow::Send { ty: 309, payload: vec![], reply: Some(310) }, c.data.clone());
             }
         });
@@ -381,7 +381,7 @@ impl ToolPages {
         }
         widgets::card(ui, |ui| {
             widgets::form_label(ui, "Name der Vorlage");
-            ui.add(egui::TextEdit::singleline(&mut self.tpl_name).char_limit(40).desired_width(320.0).background_color(CARD_HI).margin(vec2(10.0, 8.0)));
+            ui.add(egui::TextEdit::singleline(&mut self.tpl_name).char_limit(40).desired_width(320.0).background_color(CARD_HI()).margin(vec2(10.0, 8.0)));
         });
         let name = self.tpl_name.trim().to_string();
         let taken = self.templates().iter().any(|t| t.name == name);
@@ -425,7 +425,7 @@ impl ToolPages {
                         if ui.button("Löschen").clicked() {
                             delete = Some(k);
                         }
-                        if ui.add_enabled(fits && !c.is_busy(), egui::Button::new(RichText::new("Hochladen").size(16.0)).fill(AMBER).corner_radius(20.0).min_size(vec2(130.0, 36.0))).clicked() {
+                        if ui.add_enabled(fits && !c.is_busy(), egui::Button::new(RichText::new("Hochladen").size(16.0).color(ON_AMBER)).fill(AMBER).corner_radius(20.0).min_size(vec2(130.0, 36.0))).clicked() {
                             let mut d = c.data.clone();
                             d.apply_template_uc(&t.uc);
                             c.job("template", Flow::Upload(vec![Block::UserConfig]), d);
@@ -559,7 +559,7 @@ impl Pages for ToolPages {
             Page::Calibration => {
                 if c.data.calib_pending {
                     widgets::card(ui, |ui| {
-                        ui.label(RichText::new("Angefordert...").size(18.0).color(AMBER_TEXT));
+                        ui.label(RichText::new("Angefordert...").size(18.0).color(AMBER_TEXT()));
                     });
                 }
                 if widgets::done_button(ui, "Anforderung", !c.is_busy()) {

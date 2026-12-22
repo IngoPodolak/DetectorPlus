@@ -285,19 +285,19 @@ impl Cloud {
                 // smartphone: labels above full-width fields
                 let w = ui.available_width();
                 ui.label("E-Mail");
-                ui.add(egui::TextEdit::singleline(&mut self.email).hint_text("name@beispiel.de").background_color(CARD_HI).margin(egui::vec2(10.0, 8.0)).desired_width(w));
+                ui.add(egui::TextEdit::singleline(&mut self.email).hint_text("name@beispiel.de").background_color(CARD_HI()).margin(egui::vec2(10.0, 8.0)).desired_width(w));
                 ui.label("Passwort");
-                let r = ui.add(egui::TextEdit::singleline(&mut self.password).password(true).hint_text("Passwort").background_color(CARD_HI).margin(egui::vec2(10.0, 8.0)).desired_width(w));
+                let r = ui.add(egui::TextEdit::singleline(&mut self.password).password(true).hint_text("Passwort").background_color(CARD_HI()).margin(egui::vec2(10.0, 8.0)).desired_width(w));
                 if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                     self.start_login(ctx);
                 }
             } else {
                 egui::Grid::new("login").num_columns(2).spacing([16.0, 10.0]).show(ui, |ui| {
                     ui.label("E-Mail");
-                    ui.add(egui::TextEdit::singleline(&mut self.email).hint_text("name@beispiel.de").background_color(CARD_HI).margin(egui::vec2(10.0, 8.0)).desired_width(320.0));
+                    ui.add(egui::TextEdit::singleline(&mut self.email).hint_text("name@beispiel.de").background_color(CARD_HI()).margin(egui::vec2(10.0, 8.0)).desired_width(320.0));
                     ui.end_row();
                     ui.label("Passwort");
-                    let r = ui.add(egui::TextEdit::singleline(&mut self.password).password(true).hint_text("Passwort").background_color(CARD_HI).margin(egui::vec2(10.0, 8.0)).desired_width(320.0));
+                    let r = ui.add(egui::TextEdit::singleline(&mut self.password).password(true).hint_text("Passwort").background_color(CARD_HI()).margin(egui::vec2(10.0, 8.0)).desired_width(320.0));
                     if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                         self.start_login(ctx);
                     }
@@ -323,7 +323,7 @@ impl Cloud {
             if let Some((m, ok)) = &self.msg {
                 ui.label(RichText::new(m).color(if *ok { GREEN } else { CORAL }));
             }
-            ui.label(RichText::new("Das Passwort wird nicht gespeichert. Die Daten werden nur gelesen, nichts im Konto wird verändert.").color(MUTED));
+            ui.label(RichText::new("Das Passwort wird nicht gespeichert. Die Daten werden nur gelesen, nichts im Konto wird verändert.").color(MUTED()));
         });
     }
 
@@ -339,7 +339,7 @@ impl Cloud {
             let phone = compact(ui);
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new(format!("Angemeldet als {}", if a.name.is_empty() { &a.email } else { &a.name })).size(18.0).strong());
-                ui.label(RichText::new(&a.email).color(MUTED));
+                ui.label(RichText::new(&a.email).color(MUTED()));
                 let layout = if phone { egui::Layout::left_to_right(egui::Align::Center) } else { egui::Layout::right_to_left(egui::Align::Center) };
                 ui.with_layout(layout, |ui| {
                     if ui.button("Abmelden").clicked() {
@@ -374,10 +374,10 @@ impl Cloud {
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.label(RichText::new("Melder nach MAC-Adresse suchen").size(18.0).strong());
-            ui.label(RichText::new("Zeigt die in der Cloud gespeicherten Einstellungen und das Wartungsprotokoll eines Melders.").color(MUTED));
+            ui.label(RichText::new("Zeigt die in der Cloud gespeicherten Einstellungen und das Wartungsprotokoll eines Melders.").color(MUTED()));
             ui.horizontal(|ui| {
                 let w = (ui.available_width() - 110.0).clamp(120.0, 240.0);
-                ui.add(egui::TextEdit::singleline(&mut self.mac).hint_text("z. B. 10:B9:F7:33:6F:22").background_color(CARD_HI).margin(egui::vec2(10.0, 8.0)).desired_width(w));
+                ui.add(egui::TextEdit::singleline(&mut self.mac).hint_text("z. B. 10:B9:F7:33:6F:22").background_color(CARD_HI()).margin(egui::vec2(10.0, 8.0)).desired_width(w));
                 if ui.add_enabled(self.mac_task.is_none() && !self.mac.trim().is_empty(), egui::Button::new("Suchen")).clicked() {
                     let mac = self.mac.trim().to_uppercase();
                     let acc = a.clone();
@@ -417,16 +417,16 @@ fn list_card(ui: &mut egui::Ui, heading: &str, items: &[Value], line: impl Fn(&V
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
             ui.label(RichText::new(heading).size(18.0).strong());
-            ui.label(RichText::new(items.len().to_string()).color(MUTED));
+            ui.label(RichText::new(items.len().to_string()).color(MUTED()));
         });
         if items.is_empty() {
-            ui.label(RichText::new("Keine Einträge.").color(MUTED));
+            ui.label(RichText::new("Keine Einträge.").color(MUTED()));
         }
         for v in items.iter().filter(|v| field(v, "Deleted").and_then(|d| d.as_bool()) != Some(true)) {
             let (t, s) = line(v);
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new(t).strong());
-                ui.label(RichText::new(s).color(MUTED));
+                ui.label(RichText::new(s).color(MUTED()));
             });
         }
     });

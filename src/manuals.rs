@@ -393,7 +393,7 @@ impl Manuals {
             // buttons: right-aligned on a wide screen, below each other on a phone
             let busy = self.bulk.is_some();
             let bw = if phone { ui.available_width().min(if ui.available_width() < 560.0 { 320.0 } else { 240.0 }) } else { 200.0 };
-            let all = egui::Button::new(RichText::new(if busy { "Lädt…" } else { "Alle herunterladen" }).size(16.0)).fill(AMBER).corner_radius(24.0).min_size(egui::vec2(bw, 42.0));
+            let all = egui::Button::new(RichText::new(if busy { "Lädt…" } else { "Alle herunterladen" }).size(16.0).color(ON_AMBER)).fill(AMBER).corner_radius(24.0).min_size(egui::vec2(bw, 42.0));
             let folder = if phone { pill("Ordner öffnen").min_size(egui::vec2(bw, 42.0)) } else { pill("Ordner öffnen") };
             let (mut do_all, mut do_folder) = (false, false);
             if phone && ui.available_width() < 560.0 {
@@ -425,11 +425,11 @@ impl Manuals {
             let missing = self.products.iter().filter(|p| (self.show_ir || !p.ir) && self.state(&p.sku) == State::Missing).count();
             ui.add_space(6.0);
             if let Some((_, got, total)) = &self.bulk {
-                ui.add(egui::ProgressBar::new(*got as f32 / (*total).max(1) as f32).text(format!("{got} von {total}")).fill(AMBER));
+                ui.add(egui::ProgressBar::new(*got as f32 / (*total).max(1) as f32).text(format!("{got} von {total}")).fill(AMBER_BAR()));
             }
-            ui.label(RichText::new(format!("{saved} von {n} gespeichert · {missing} gibt es in dieser Sprache nicht")).color(MUTED));
+            ui.label(RichText::new(format!("{saved} von {n} gespeichert · {missing} gibt es in dieser Sprache nicht")).color(MUTED()));
             // long folder path: allowed to break anywhere so it never widens the page
-            let mut job = egui::text::LayoutJob::single_section(format!("Ordner: {}", dir(&self.lang).display()), egui::TextFormat { font_id: egui::FontId::proportional(13.0), color: MUTED, ..Default::default() });
+            let mut job = egui::text::LayoutJob::single_section(format!("Ordner: {}", dir(&self.lang).display()), egui::TextFormat { font_id: egui::FontId::proportional(13.0), color: MUTED(), ..Default::default() });
             job.wrap = egui::text::TextWrapping { max_width: ui.available_width(), break_anywhere: true, ..Default::default() };
             ui.label(job);
             if let Some((m, ok)) = &self.msg {
@@ -442,7 +442,7 @@ impl Manuals {
                 ui.label("Suchen");
             }
             let w = if phone { ui.available_width() } else { 280.0 };
-            ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("🔍 Artikelnummer oder Typ suchen").background_color(CARD_HI).margin(egui::vec2(10.0, 8.0)).desired_width(w));
+            ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("🔍 Artikelnummer oder Typ suchen").background_color(CARD_HI()).margin(egui::vec2(10.0, 8.0)).desired_width(w));
         });
         ui.add_space(8.0);
         let f = self.filter.to_lowercase();
@@ -461,8 +461,8 @@ impl Manuals {
         let use_cards = phone || ui.available_width() < 1000.0;
         // the buttons of one manual; small pills in the cards so they wrap nicely
         let buttons = |ui: &mut egui::Ui, sku: &String, st: State, open: &mut Option<String>, fetch: &mut Option<String>, assign: &mut Option<String>| {
-            let p = |t: &str| if use_cards { egui::Button::new(RichText::new(t).size(15.0).color(TEXT)).fill(AMBER).corner_radius(18.0).min_size(egui::vec2(0.0, 34.0)) } else { pill(t) };
-            let g = |t: &str| egui::Button::new(RichText::new(t).size(if use_cards { 15.0 } else { 16.0 })).fill(CARD_HI).corner_radius(18.0).min_size(egui::vec2(0.0, if use_cards { 34.0 } else { 42.0 }));
+            let p = |t: &str| if use_cards { egui::Button::new(RichText::new(t).size(15.0).color(ON_AMBER)).fill(AMBER).corner_radius(18.0).min_size(egui::vec2(0.0, 34.0)) } else { pill(t) };
+            let g = |t: &str| egui::Button::new(RichText::new(t).size(if use_cards { 15.0 } else { 16.0 })).fill(CARD_HI()).corner_radius(18.0).min_size(egui::vec2(0.0, if use_cards { 34.0 } else { 42.0 }));
             if st == State::Saved {
                 if ui.add(p("Öffnen")).clicked() {
                     *open = Some(sku.clone());
@@ -482,10 +482,10 @@ impl Manuals {
         };
         let state_text = |st: State| match st {
             State::Saved => ("offline verfügbar", GREEN),
-            State::Missing => ("nicht vorhanden", MUTED),
-            State::Loading => ("lädt…", AMBER_TEXT),
+            State::Missing => ("nicht vorhanden", MUTED()),
+            State::Loading => ("lädt…", AMBER_TEXT()),
             State::Failed => ("Fehler", CORAL),
-            State::Unknown => ("nicht geladen", MUTED),
+            State::Unknown => ("nicht geladen", MUTED()),
         };
         if use_cards {
             // one small card per manual
@@ -499,7 +499,7 @@ impl Manuals {
                             ui.label(RichText::new(sku).size(16.0).family(bold()));
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(RichText::new(t).size(13.5).color(c)));
                         });
-                        ui.label(RichText::new(label).size(14.0).color(MUTED));
+                        ui.label(RichText::new(label).size(14.0).color(MUTED()));
                         ui.horizontal_wrapped(|ui| buttons(ui, sku, st, &mut open, &mut fetch, &mut assign));
                     });
                     ui.add_space(8.0);
@@ -518,7 +518,7 @@ impl Manuals {
                     egui::Grid::new("manuals").num_columns(4).striped(true).spacing([24.0, 10.0]).show(ui, |ui| {
                         for (sku, label) in &rows {
                             ui.label(RichText::new(sku).strong());
-                            ui.label(RichText::new(label).color(MUTED));
+                            ui.label(RichText::new(label).color(MUTED()));
                             let st = self.state(sku);
                             let (t, c) = state_text(st);
                             ui.label(RichText::new(t).color(c));

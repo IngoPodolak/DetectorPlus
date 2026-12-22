@@ -68,13 +68,14 @@ jobs:
           rustup target add x86_64-apple-darwin
           cargo build --release --target x86_64-apple-darwin
           mkdir -p out
+          VER=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
           for T in aarch64-apple-darwin x86_64-apple-darwin; do
           ASSET=DetectorPlus-macos-$([ "$T" = "aarch64-apple-darwin" ] && echo apple-silicon || echo intel).zip
           rm -rf dist
           APP="dist/Detector+.app/Contents"
           mkdir -p "$APP/MacOS" "$APP/Resources"
           cp target/$T/release/detector_tool "$APP/MacOS/Detector+"
-          cat > "$APP/Info.plist" <<'EOF'
+          cat > "$APP/Info.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
@@ -82,7 +83,7 @@ jobs:
             <key>CFBundleExecutable</key><string>Detector+</string>
             <key>CFBundleIdentifier</key><string>io.github.ingopodolak.DetectorPlus</string>
             <key>CFBundlePackageType</key><string>APPL</string>
-            <key>CFBundleShortVersionString</key><string>1.0.0</string>
+            <key>CFBundleShortVersionString</key><string>$VER</string>
             <key>NSBluetoothAlwaysUsageDescription</key><string>Detector+ verbindet sich per Bluetooth mit Meldern und dem IR-Adapter.</string>
             <key>NSHighResolutionCapable</key><true/>
           </dict></plist>

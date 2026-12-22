@@ -284,12 +284,12 @@ impl UrcPanel {
 
     fn tile(ui: &mut egui::Ui, label: &str, enabled: bool) -> bool {
         let w = Self::tile_w(ui);
-        ui.add_enabled(enabled, egui::Button::new(RichText::new(label).size(16.5)).fill(CARD).stroke(Stroke::new(1.0_f32, LINE)).corner_radius(12.0).min_size(vec2(w, 56.0))).clicked()
+        ui.add_enabled(enabled, egui::Button::new(RichText::new(label).size(16.5)).fill(CARD()).stroke(Stroke::new(1.0_f32, LINE())).corner_radius(12.0).min_size(vec2(w, 56.0))).clicked()
     }
 
     fn hold(&mut self, ui: &mut egui::Ui, key: &str, label: &str, now: f64) -> Option<Hold> {
         let w = Self::tile_w(ui);
-        let resp = ui.add(egui::Button::new(RichText::new(label).size(16.5)).fill(CARD).stroke(Stroke::new(1.0_f32, LINE)).corner_radius(12.0).min_size(vec2(w, 56.0)).sense(Sense::click_and_drag()));
+        let resp = ui.add(egui::Button::new(RichText::new(label).size(16.5)).fill(CARD()).stroke(Stroke::new(1.0_f32, LINE())).corner_radius(12.0).min_size(vec2(w, 56.0)).sense(Sense::click_and_drag()));
         let down = resp.is_pointer_button_down_on();
         let r = match (down, self.holds.get_mut(key)) {
             (true, None) => {
@@ -328,12 +328,12 @@ impl UrcPanel {
         card(ui, |ui| {
             ui.horizontal(|ui| {
                 let (r, _) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::hover());
-                graphics::line_icon(ui.painter(), r.center(), Icon::Sun, AMBER_TEXT);
+                graphics::line_icon(ui.painter(), r.center(), Icon::Sun, AMBER_TEXT());
                 ui.vertical(|ui| {
-                    ui.label(RichText::new("Beleuchtungsstärke").color(MUTED));
+                    ui.label(RichText::new("Beleuchtungsstärke").color(MUTED()));
                     ui.label(title(v, 30.0));
                     if !real {
-                        ui.label(RichText::new("Demo-Wert – kein Adapter verbunden").small().color(MUTED));
+                        ui.label(RichText::new("Demo-Wert – kein Adapter verbunden").small().color(MUTED()));
                     }
                 });
             });
@@ -348,11 +348,11 @@ impl UrcPanel {
         if let Some(sub) = self.sub {
             ui.horizontal(|ui| {
                 let (r, resp) = ui.allocate_exact_size(vec2(36.0, 40.0), Sense::click());
-                graphics::chevron(ui.painter(), r.center(), if resp.hovered() { MUTED } else { TEXT }, true);
+                graphics::chevron(ui.painter(), r.center(), if resp.hovered() { MUTED() } else { TEXT() }, true);
                 if resp.on_hover_text("Zurück").clicked() {
                     self.set_sub(None);
                 }
-                ui.label(RichText::new(format!("{} · {}", p.name, p.art)).color(widgets::LIGHT_GREY));
+                ui.label(RichText::new(format!("{} · {}", p.name, p.art)).color(widgets::LIGHT_GREY()));
             });
             if let Some(s) = self.sub {
                 let _ = sub;
@@ -368,7 +368,7 @@ impl UrcPanel {
             graphics::detector_icon(ui.painter(), r.center(), r.width() * 0.32, col, true);
             ui.vertical(|ui| {
                 ui.label(title(p.name, title_size(ui, 26.0)));
-                ui.label(RichText::new(format!("Art.-Nr. {} · {} · {}", p.art, p.group.label(), self.caps.proto.name())).color(MUTED));
+                ui.label(RichText::new(format!("Art.-Nr. {} · {} · {}", p.art, p.group.label(), self.caps.proto.name())).color(MUTED()));
             });
         });
         ui.add_space(8.0);
@@ -377,7 +377,7 @@ impl UrcPanel {
         ui.horizontal_wrapped(|ui| {
             for (t, l) in [(Tab::Control, "Bedienung"), (Tab::Install, install_label), (Tab::Config, "Konfiguration")] {
                 let on = self.tab == t;
-                let b = egui::Button::new(RichText::new(l).size(if phone { 15.0 } else { 17.0 }).color(TEXT)).fill(if on { AMBER } else { CARD_HI }).corner_radius(20.0).min_size(vec2(if phone { 0.0 } else { 150.0 }, 38.0));
+                let b = egui::Button::new(RichText::new(l).size(if phone { 15.0 } else { 17.0 }).color(if on { ON_AMBER } else { TEXT() })).fill(if on { AMBER } else { CARD_HI() }).corner_radius(20.0).min_size(vec2(if phone { 0.0 } else { 150.0 }, 38.0));
                 if ui.add(b).clicked() && !on {
                     self.save_pref();
                     self.tab = t;
@@ -399,7 +399,7 @@ impl UrcPanel {
         let f = self.caps.family;
         if !f.is_dali() {
             card(ui, |ui| {
-                ui.label(RichText::new("Richte den Adapter auf den Melder und tippe auf einen Befehl.").color(MUTED));
+                ui.label(RichText::new("Richte den Adapter auf den Melder und tippe auf einen Befehl.").color(MUTED()));
                 ui.add_space(6.0);
                 let list = [Cmd::Auto, Cmd::On, Cmd::Off, Cmd::Test, Cmd::VacationalMode, Cmd::TestOn, Cmd::TestOff, Cmd::PushShort, Cmd::PushLong, Cmd::LightOnOffCh1, Cmd::LightOnOffCh2, Cmd::IndicationOnOff];
                 let mut pick = None;
@@ -438,7 +438,7 @@ impl UrcPanel {
             for z in 0..=zones {
                 let on = self.zone == z;
                 let l = if z == 0 { "Alle Zonen".to_string() } else { format!("Zone {z}") };
-                if ui.add(egui::Button::new(RichText::new(l).color(TEXT)).fill(if on { AMBER } else { CARD }).stroke(Stroke::new(1.0_f32, if on { AMBER } else { LINE })).corner_radius(18.0).min_size(vec2(0.0, 34.0))).clicked() {
+                if ui.add(egui::Button::new(RichText::new(l).color(if on { ON_AMBER } else { TEXT() })).fill(if on { AMBER } else { CARD() }).stroke(Stroke::new(1.0_f32, if on { AMBER } else { LINE() })).corner_radius(18.0).min_size(vec2(0.0, 34.0))).clicked() {
                     self.zone = z;
                     self.scenes = false;
                 }
@@ -537,7 +537,7 @@ impl UrcPanel {
                         if let Some(m) = preview.mode.filter(|_| self.caps.has(Cmd::ModeAuto) || self.caps.has(Cmd::ModeCorridor)) {
                             t.push(format!("Modus {}", m.label()));
                         }
-                        ui.label(RichText::new(t.join(" · ")).color(MUTED));
+                        ui.label(RichText::new(t.join(" · ")).color(MUTED()));
                     });
                 }
                 let ready = self.situation.is_some() && self.lamp.is_some();
@@ -590,7 +590,7 @@ impl UrcPanel {
                         if comfort && Self::tile(ui, "Lux kalibrieren", true) {
                             self.cmd(Cmd::CalibrateLux, 0);
                         }
-                        if ui.add(egui::Button::new(RichText::new("Werkseinstellungen").size(16.5).color(CORAL)).fill(CARD).stroke(Stroke::new(1.0_f32, LINE)).corner_radius(12.0).min_size(vec2(Self::tile_w(ui), 56.0))).clicked() {
+                        if ui.add(egui::Button::new(RichText::new("Werkseinstellungen").size(16.5).color(CORAL)).fill(CARD()).stroke(Stroke::new(1.0_f32, LINE())).corner_radius(12.0).min_size(vec2(Self::tile_w(ui), 56.0))).clicked() {
                             self.cmd(Cmd::FactoryReset, 0);
                         }
                     });
@@ -610,7 +610,7 @@ impl UrcPanel {
                                 self.cmd(c, 0);
                             }
                         }
-                        if ui.add(egui::Button::new(RichText::new("Werkseinstellungen").size(16.5).color(CORAL)).fill(CARD).stroke(Stroke::new(1.0_f32, LINE)).corner_radius(12.0).min_size(vec2(Self::tile_w(ui), 56.0))).clicked() {
+                        if ui.add(egui::Button::new(RichText::new("Werkseinstellungen").size(16.5).color(CORAL)).fill(CARD()).stroke(Stroke::new(1.0_f32, LINE())).corner_radius(12.0).min_size(vec2(Self::tile_w(ui), 56.0))).clicked() {
                             self.cmd(Cmd::FactoryReset, 0);
                         }
                     });
@@ -980,7 +980,7 @@ impl UrcPanel {
                 }
             });
             if !env.connected {
-                ui.label(RichText::new("Ohne Adapter wird die Korrektur nicht gespeichert.").small().color(MUTED));
+                ui.label(RichText::new("Ohne Adapter wird die Korrektur nicht gespeichert.").small().color(MUTED()));
             }
         });
     }
@@ -994,7 +994,7 @@ impl UrcPanel {
             for i in 0..3 {
                 ui.horizontal(|ui| {
                     let w = if compact(ui) { 170.0 } else { 260.0 };
-                    if ui.add(egui::Button::new(RichText::new(format!("Arbeitsfläche Zone {}", i + 1)).size(16.0)).fill(CARD_HI).corner_radius(12.0).min_size(vec2(w, 44.0))).on_hover_text("Aktuellen Messwert übernehmen").clicked() {
+                    if ui.add(egui::Button::new(RichText::new(format!("Arbeitsfläche Zone {}", i + 1)).size(16.0)).fill(CARD_HI()).corner_radius(12.0).min_size(vec2(w, 44.0))).on_hover_text("Aktuellen Messwert übernehmen").clicked() {
                         self.dali.lux_zone[i] = live;
                     }
                     ui.add(egui::DragValue::new(&mut self.dali.lux_zone[i]).range(0..=65535).suffix(" lx"));
@@ -1112,25 +1112,25 @@ impl UrcPanel {
         let y = r.top() + 16.0;
         // line, the done part filled smoothly
         let fill = ui.ctx().animate_value_with_time(egui::Id::new("wiz_bar_fill"), (cur as f32).min(last), 0.35);
-        p.line_segment([egui::pos2(xs[0], y), egui::pos2(xs[n - 1], y)], Stroke::new(3.0_f32, LINE));
+        p.line_segment([egui::pos2(xs[0], y), egui::pos2(xs[n - 1], y)], Stroke::new(3.0_f32, LINE()));
         p.line_segment([egui::pos2(xs[0], y), egui::pos2(xs[0] + (xs[n - 1] - xs[0]) * fill / last, y)], Stroke::new(3.0_f32, AMBER));
         for (i, x) in xs.iter().enumerate() {
             let c = egui::pos2(*x, y);
             let i = i as u8;
             if i < cur {
                 p.circle_filled(c, 13.0, AMBER);
-                p.line(vec![c + vec2(-5.0, 0.0), c + vec2(-1.5, 4.0), c + vec2(5.5, -4.0)], Stroke::new(2.2_f32, TEXT));
+                p.line(vec![c + vec2(-5.0, 0.0), c + vec2(-1.5, 4.0), c + vec2(5.5, -4.0)], Stroke::new(2.2_f32, ON_AMBER));
             } else if i == cur {
                 let breathe = ((now * 2.4).sin() as f32 * 0.5 + 0.5) * 4.0;
                 p.circle_filled(c, 13.0 + breathe, AMBER.gamma_multiply(0.25));
                 p.circle_filled(c, 13.0, AMBER);
-                p.text(c, egui::Align2::CENTER_CENTER, (i + 1).to_string(), egui::FontId::new(14.0, bold()), TEXT);
+                p.text(c, egui::Align2::CENTER_CENTER, (i + 1).to_string(), egui::FontId::new(14.0, bold()), ON_AMBER);
             } else {
-                p.circle_filled(c, 13.0, CARD);
-                p.circle_stroke(c, 13.0, Stroke::new(1.5_f32, LINE));
-                p.text(c, egui::Align2::CENTER_CENTER, (i + 1).to_string(), egui::FontId::proportional(14.0), MUTED);
+                p.circle_filled(c, 13.0, CARD());
+                p.circle_stroke(c, 13.0, Stroke::new(1.5_f32, LINE()));
+                p.text(c, egui::Align2::CENTER_CENTER, (i + 1).to_string(), egui::FontId::proportional(14.0), MUTED());
             }
-            let col = if i <= cur { TEXT } else { MUTED };
+            let col = if i <= cur { TEXT() } else { MUTED() };
             p.text(egui::pos2(*x, y + 26.0), egui::Align2::CENTER_CENTER, names[i as usize], egui::FontId::proportional(font), col);
         }
     }
@@ -1147,8 +1147,8 @@ impl UrcPanel {
                         ui.painter().circle_filled(c, 9.0, GREEN);
                         ui.painter().line(vec![c + vec2(-4.0, 0.0), c + vec2(-1.0, 3.0), c + vec2(4.0, -3.0)], Stroke::new(1.8_f32, egui::Color32::WHITE));
                     } else {
-                        ui.painter().circle_stroke(c, 9.0, Stroke::new(1.5_f32, AMBER_TEXT));
-                        ui.painter().text(c, egui::Align2::CENTER_CENTER, "!", egui::FontId::new(12.0, bold()), AMBER_TEXT);
+                        ui.painter().circle_stroke(c, 9.0, Stroke::new(1.5_f32, AMBER_TEXT()));
+                        ui.painter().text(c, egui::Align2::CENTER_CENTER, "!", egui::FontId::new(12.0, bold()), AMBER_TEXT());
                     }
                     ui.add(egui::Label::new(RichText::new(text).size(16.0)).wrap());
                 });
@@ -1300,10 +1300,10 @@ impl UrcPanel {
         if !self.wiz_log.is_empty() {
             card(ui, |ui| {
                 ui.label(RichText::new(if change { "Bisher durchgegangen" } else { "Bisher zugeordnet" }).size(17.0).strong());
-                ui.label(RichText::new("Deine eigene Notiz – der Melder meldet nichts zurück.").size(13.5).color(MUTED));
+                ui.label(RichText::new("Deine eigene Notiz – der Melder meldet nichts zurück.").size(13.5).color(MUTED()));
                 ui.horizontal_wrapped(|ui| {
                     for (k, z) in self.wiz_log.iter().enumerate() {
-                        egui::Frame::new().fill(CARD_HI).corner_radius(10.0).inner_margin(egui::Margin::symmetric(8, 3)).show(ui, |ui| {
+                        egui::Frame::new().fill(CARD_HI()).corner_radius(10.0).inner_margin(egui::Margin::symmetric(8, 3)).show(ui, |ui| {
                             ui.label(RichText::new(format!("L{} → {z}", k + 1)).size(13.5));
                         });
                     }
@@ -1344,7 +1344,7 @@ impl UrcPanel {
                 } else {
                     "Der Befehl „Fertig“ wurde gesendet: Der Melder übernimmt die Zonen und verlässt den Zuordnungsmodus."
                 };
-                ui.add(egui::Label::new(RichText::new(text).size(15.5).color(MUTED)).wrap());
+                ui.add(egui::Label::new(RichText::new(text).size(15.5).color(MUTED())).wrap());
             });
         });
         if widgets::done_button(ui, "Zurück zur Übersicht", true) {
@@ -1406,13 +1406,13 @@ impl UrcPanel {
             let (r, resp) = ui.allocate_exact_size(vec2(w, 64.0), Sense::click());
             let p = ui.painter();
             let on = cur == t;
-            p.rect_filled(r, 12.0, if resp.hovered() { egui::Color32::from_rgb(0xfb, 0xfb, 0xfb) } else { CARD });
-            p.rect_stroke(r, 12.0, Stroke::new(if on { 2.0_f32 } else { 1.0 }, if on { AMBER } else { LINE }), egui::StrokeKind::Inside);
+            p.rect_filled(r, 12.0, if resp.hovered() { CARD_HOVER() } else { CARD() });
+            p.rect_stroke(r, 12.0, Stroke::new(if on { 2.0_f32 } else { 1.0 }, if on { AMBER } else { LINE() }), egui::StrokeKind::Inside);
             let c = r.left_center() + vec2(30.0, 0.0);
             p.circle_filled(c, 13.0, t.color());
-            p.circle_stroke(c, 13.0, Stroke::new(1.0_f32, LINE));
-            p.text(r.left_top() + vec2(58.0, 12.0), egui::Align2::LEFT_TOP, t.title(), egui::FontId::proportional(17.0), TEXT);
-            p.text(r.left_top() + vec2(58.0, 36.0), egui::Align2::LEFT_TOP, t.text(), egui::FontId::proportional(14.0), MUTED);
+            p.circle_stroke(c, 13.0, Stroke::new(1.0_f32, LINE()));
+            p.text(r.left_top() + vec2(58.0, 12.0), egui::Align2::LEFT_TOP, t.title(), egui::FontId::proportional(17.0), TEXT());
+            p.text(r.left_top() + vec2(58.0, 36.0), egui::Align2::LEFT_TOP, t.text(), egui::FontId::proportional(14.0), MUTED());
             if resp.clicked() {
                 self.std.tech = Some(t);
             }

@@ -217,8 +217,8 @@ impl Status {
         match self {
             Status::Done | Status::UpToDate => GREEN,
             Status::Failed(_) => CORAL,
-            Status::Running(..) => AMBER_TEXT,
-            Status::Waiting | Status::Found => MUTED,
+            Status::Running(..) => AMBER_TEXT(),
+            Status::Waiting | Status::Found => MUTED(),
         }
     }
     fn key(&self) -> &'static str {
@@ -765,13 +765,13 @@ impl FwUpdate {
                     crate::cloud::open_url(&firmware_dir().to_string_lossy());
                 }
             });
-            ui.label(RichText::new("Das Paket enthält die Firmware für alle Bluetooth®-Melder. Es bleibt im Programmordner gespeichert und ist danach ohne Internet nutzbar.").color(MUTED));
+            ui.label(RichText::new("Das Paket enthält die Firmware für alle Bluetooth®-Melder. Es bleibt im Programmordner gespeichert und ist danach ohne Internet nutzbar.").color(MUTED()));
             if let Some((m, ok)) = &self.msg {
                 ui.label(RichText::new(m).color(if *ok { GREEN } else { CORAL }));
             }
             ui.add_space(4.0);
             if self.bundles.is_empty() {
-                ui.label(RichText::new("Noch kein Firmware-Paket gespeichert.").color(MUTED));
+                ui.label(RichText::new("Noch kein Firmware-Paket gespeichert.").color(MUTED()));
             }
             let mut remove = None;
             for (k, b) in self.bundles.iter().enumerate() {
@@ -783,7 +783,7 @@ impl FwUpdate {
                     });
                     ui.label(RichText::new(&b.name).strong());
                     let ok = b.images.iter().filter(|i| i.1.is_ok()).count();
-                    ui.label(RichText::new(format!("{ok} von {} Dateien in Ordnung", b.images.len())).color(if ok == b.images.len() && ok > 0 { MUTED } else { CORAL }));
+                    ui.label(RichText::new(format!("{ok} von {} Dateien in Ordnung", b.images.len())).color(if ok == b.images.len() && ok > 0 { MUTED() } else { CORAL }));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.small_button("Entfernen").clicked() {
                             remove = Some(k);
@@ -803,7 +803,7 @@ impl FwUpdate {
                             s(&v.comf_actor),
                             s(&v.bldr)
                         ))
-                        .color(MUTED),
+                        .color(MUTED()),
                     );
                 }
             }
@@ -820,7 +820,7 @@ impl FwUpdate {
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.label(RichText::new("Alle Melder in der Umgebung aktualisieren").size(18.0).strong());
-            ui.label(RichText::new("Während der Suche kommt jeder gefundene Melder in die Liste. Aktualisiert wird immer nur einer zur Zeit; seine Einstellungen werden danach wiederhergestellt.").color(MUTED));
+            ui.label(RichText::new("Während der Suche kommt jeder gefundene Melder in die Liste. Aktualisiert wird immer nur einer zur Zeit; seine Einstellungen werden danach wiederhergestellt.").color(MUTED()));
             ui.add_space(6.0);
             ui.label(RichText::new("Update-Modus").strong());
             let mut m = self.mode;
@@ -833,7 +833,7 @@ impl FwUpdate {
             if m != self.mode {
                 self.set_mode(m);
             }
-            ui.label(RichText::new(self.mode.hint()).color(MUTED));
+            ui.label(RichText::new(self.mode.hint()).color(MUTED()));
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
                 ui.label("Melder:");
@@ -854,7 +854,7 @@ impl FwUpdate {
                 ui.add_enabled(self.rename, egui::TextEdit::singleline(&mut self.pattern).desired_width(180.0));
             });
             let v = self.target(Some(Kind::Master230), true).unwrap_or_default();
-            ui.label(RichText::new(format!("z. B. „{}“ · {{name}}, {{version}}, {{mac}} · höchstens {} Zeichen", Self::new_name(&self.pattern, "353-601221", &niko::show_version(&v), "10:B9:F7:33:6F:22"), NAME_MAX)).color(MUTED));
+            ui.label(RichText::new(format!("z. B. „{}“ · {{name}}, {{version}}, {{mac}} · höchstens {} Zeichen", Self::new_name(&self.pattern, "353-601221", &niko::show_version(&v), "10:B9:F7:33:6F:22"), NAME_MAX)).color(MUTED()));
             ui.add_space(6.0);
             let label = match (self.auto, self.mode) {
                 (true, UpdateMode::All) => "Automatisches Update beenden",
@@ -864,7 +864,7 @@ impl FwUpdate {
             };
             let can = self.auto || self.demo || self.versions().is_some();
             if self.demo && self.versions().is_none() {
-                ui.label(RichText::new(format!("Demo: ohne Firmware-Paket wird eine eingebaute Demo-Version {} verwendet.", niko::show_version(DEMO_FW_VERSION))).color(MUTED));
+                ui.label(RichText::new(format!("Demo: ohne Firmware-Paket wird eine eingebaute Demo-Version {} verwendet.", niko::show_version(DEMO_FW_VERSION))).color(MUTED()));
             }
             if ui.add_enabled(can, pill(label).min_size(vec2(ui.available_width().min(320.0), 46.0))).clicked() {
                 self.auto = !self.auto;
@@ -874,7 +874,7 @@ impl FwUpdate {
                 }
             }
             if !can {
-                ui.label(RichText::new("Lade zuerst ein Firmware-Paket.").color(MUTED));
+                ui.label(RichText::new("Lade zuerst ein Firmware-Paket.").color(MUTED()));
             }
             if self.auto {
                 ui.horizontal(|ui| {
@@ -892,10 +892,10 @@ impl FwUpdate {
             let failed = self.entries.iter().filter(|e| matches!(e.status, Status::Failed(_))).count();
             ui.horizontal(|ui| {
                 ui.label(RichText::new("Melder-Liste").size(18.0).strong());
-                ui.label(RichText::new(format!("{} Melder · {} aktualisiert · {} Fehler", self.entries.len(), done, failed)).color(MUTED));
+                ui.label(RichText::new(format!("{} Melder · {} aktualisiert · {} Fehler", self.entries.len(), done, failed)).color(MUTED()));
             });
             if self.mode != UpdateMode::All && self.entries.iter().any(|e| e.status == Status::Found) {
-                ui.label(RichText::new(if self.mode == UpdateMode::Selected { "Kästchen markieren = Melder aktualisieren." } else { "„Update“ drücken = Melder einreihen; die Reihenfolge der Klicks gilt." }).color(AMBER_TEXT));
+                ui.label(RichText::new(if self.mode == UpdateMode::Selected { "Kästchen markieren = Melder aktualisieren." } else { "„Update“ drücken = Melder einreihen; die Reihenfolge der Klicks gilt." }).color(AMBER_TEXT()));
             }
             ui.horizontal_wrapped(|ui| {
                 {
@@ -930,7 +930,7 @@ impl FwUpdate {
             });
             ui.add_space(4.0);
             if self.entries.is_empty() {
-                ui.label(RichText::new("Noch keine Melder in der Liste.").color(MUTED));
+                ui.label(RichText::new("Noch keine Melder in der Liste.").color(MUTED()));
                 return;
             }
             let mut add: Vec<String> = Vec::new();
@@ -943,8 +943,8 @@ impl FwUpdate {
                         self.pick_cell(ui, e, &mut add, &mut remove);
                         ui.vertical(|ui| {
                             ui.label(RichText::new(if e.renamed.is_empty() { e.name.clone() } else { format!("{} → {}", e.name, e.renamed) }).strong());
-                            ui.label(RichText::new(format!("{} · {}", e.model, e.mac)).small().color(MUTED));
-                            ui.label(RichText::new(format!("Firmware {} → {}", niko::show_version(&e.fw_before), niko::show_version(&e.fw_after))).small().color(MUTED));
+                            ui.label(RichText::new(format!("{} · {}", e.model, e.mac)).small().color(MUTED()));
+                            ui.label(RichText::new(format!("Firmware {} → {}", niko::show_version(&e.fw_before), niko::show_version(&e.fw_after))).small().color(MUTED()));
                             Self::status_cell(ui, e, 200.0);
                         });
                     });
@@ -967,7 +967,7 @@ impl FwUpdate {
                         ui.label(niko::show_version(&e.fw_before));
                         ui.label(niko::show_version(&e.fw_after));
                         Self::status_cell(ui, e, 220.0);
-                        ui.label(RichText::new(&e.time).color(MUTED));
+                        ui.label(RichText::new(&e.time).color(MUTED()));
                         ui.end_row();
                     }
                 });
@@ -991,7 +991,7 @@ impl FwUpdate {
 
     fn status_cell(ui: &mut egui::Ui, e: &Entry, w: f32) {
         if let Status::Running(p, _) = &e.status {
-            ui.add(egui::ProgressBar::new(*p).desired_width(w).text(e.status.text()).fill(AMBER));
+            ui.add(egui::ProgressBar::new(*p).desired_width(w).text(e.status.text()).fill(AMBER_BAR()));
         } else {
             ui.label(RichText::new(e.status.text()).color(e.status.color()));
         }
@@ -1012,10 +1012,10 @@ impl FwUpdate {
                     let (r, resp) = ui.allocate_exact_size(vec2(26.0, 26.0), if enabled { egui::Sense::click() } else { egui::Sense::hover() });
                     let b = egui::Rect::from_center_size(r.center(), vec2(22.0, 22.0));
                     let p = ui.painter();
-                    let edge = if enabled { TEXT } else { Color32::from_rgb(0xc8, 0xc8, 0xc8) };
+                    let edge = if enabled { TEXT() } else { DISABLED() };
                     if on {
-                        p.rect_filled(b, 4.0, if enabled { AMBER } else { CARD_HI });
-                        let s = egui::Stroke::new(2.2_f32, TEXT);
+                        p.rect_filled(b, 4.0, if enabled { AMBER } else { CARD_HI() });
+                        let s = egui::Stroke::new(2.2_f32, if enabled { ON_AMBER } else { TEXT() });
                         p.line_segment([b.left_center() + vec2(5.0, 0.0), b.center_bottom() + vec2(-2.0, -6.0)], s);
                         p.line_segment([b.center_bottom() + vec2(-2.0, -6.0), b.right_top() + vec2(-5.0, 6.0)], s);
                     } else {
@@ -1030,14 +1030,14 @@ impl FwUpdate {
                         if ui.small_button("Abbrechen").clicked() {
                             remove.push(e.mac.clone());
                         }
-                    } else if ui.add_enabled(can_pick, egui::Button::new(RichText::new("Update").strong()).fill(AMBER).corner_radius(12.0)).clicked() {
+                    } else if ui.add_enabled(can_pick, egui::Button::new(RichText::new("Update").strong().color(ON_AMBER)).fill(AMBER).corner_radius(12.0)).clicked() {
                         add.push(e.mac.clone());
                     }
                 }
                 UpdateMode::All => {}
             }
             if let Some(p) = pos {
-                ui.label(RichText::new(format!("#{p}")).color(AMBER_TEXT).strong());
+                ui.label(RichText::new(format!("#{p}")).color(AMBER_TEXT()).strong());
             }
         });
     }

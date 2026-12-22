@@ -11,7 +11,7 @@ use crate::flows::{Block, Flow};
 use crate::graphics::Icon;
 use crate::pages::{Card, PageCtx, Pages};
 use crate::sensor::*;
-use crate::theme::{AMBER, CORAL, card_frame};
+use crate::theme::{AMBER, CORAL, ON_AMBER, card_frame};
 use crate::widgets::{self, HeaderAction};
 use eframe::egui::{self, RichText, Stroke, vec2};
 use std::collections::{BTreeSet, VecDeque};
@@ -375,7 +375,7 @@ fn popup_card(ui: &mut egui::Ui, title: &str, text: &str, yes: &str, no: Option<
         ui.add_space(10.0);
         ui.add_enabled_ui(enabled, |ui| {
             ui.horizontal(|ui| {
-                if ui.add(egui::Button::new(RichText::new(yes).size(16.0)).fill(AMBER).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
+                if ui.add(egui::Button::new(RichText::new(yes).size(16.0).color(ON_AMBER)).fill(AMBER).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
                     r = Some(true);
                 }
                 if let Some(n) = no {
@@ -1105,7 +1105,7 @@ impl DaliPages {
         let un = unassigned(d, &self.overlay, count).len();
         widgets::card(ui, |ui| {
             ui.label(RichText::new(format!("{} gefunden", plural(luminaires(d).count(), "Leuchte", "Leuchten"))).size(18.0).strong());
-            ui.label(RichText::new(format!("{un} nicht zugewiesene Leuchten")).size(16.0).color(if un > 0 { CORAL } else { widgets::GREY_TEXT }));
+            ui.label(RichText::new(format!("{un} nicht zugewiesene Leuchten")).size(16.0).color(if un > 0 { CORAL } else { widgets::GREY_TEXT() }));
         });
         let mut open = None;
         for z in 1..=count {
