@@ -1,3 +1,9 @@
+**Neu in 1.1.4**
+- **Android:** Verbinden mit Bluetooth-Meldern funktioniert wieder – die App stellt jetzt wie die
+  Original-App größere Bluetooth-Pakete ein, damit die Einstellungen des Melders vollständig ankommen.
+- Während eine Firmware übertragen wird, bleibt der Bildschirm an (Android) bzw. der Computer wach
+  (Windows), damit die Übertragung nicht abbricht.
+
 **Neu in 1.1.3**
 - **App-Update eingebaut:** Detector+ sucht beim Start nach einer neuen Version und aktualisiert sich
   auf Knopfdruck selbst („Jetzt aktualisieren“ auf der Startseite oder unter Info → App-Update).

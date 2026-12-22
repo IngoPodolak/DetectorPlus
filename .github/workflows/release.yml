@@ -169,6 +169,8 @@ jobs:
           mkdir -p build-java
           cp -r "$BT/src/droidplug/java/src/main/java/." build-java/
           cp -r "$JU/java/src/main/java/." build-java/
+          # Detector+ changes to the library's Java part (larger packets, see the file)
+          cp -r java-patches/. build-java/
           find build-java -name "*.java" | wc -l
       # the same key for every version, so the in-app update installs over the
       # old app (repository secrets); without them a throw-away key is made

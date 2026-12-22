@@ -300,6 +300,19 @@ One telegram sequence at a time; further ones wait in a queue (original: one-slo
 - Start option `--theme hell|dunkel|system` (or environment variable `DETECTOR_THEME`) for this run only,
   not saved. Screenshot runs (`--screenshot`) are light unless asked and never save the choice.
 
+## Packet size (MTU) and screen during transfers
+- NikoBleDevice.ConnectToService asks for `RequestMtuAsync(DefaultMTU)`, DefaultMTU = 300 (static
+  constructor, `ldc.i4 300`). Without it Android keeps 23 bytes (20 per notification) and the
+  160-byte settings reply (telegram 263) never arrives – connecting hung at "Einstellungen lesen…",
+  while the firmware update went through (it only skips saving the settings). btleplug 0.11.8 has no
+  MTU call on Android, so `android/java-patches/…/Peripheral.java` (copied over the library's file by
+  the build) asks for 300 before discovering the services (services follow on the answer, at the
+  latest after 2 s) and takes notification values from the Android 13+ callback directly.
+  Windows/macOS/Linux negotiate the size themselves.
+- While a real firmware transfer runs or waits in the queue, the screen stays on (`awake.rs`:
+  Android FLAG_KEEP_SCREEN_ON via `MainActivity.keepScreenOn`, Windows SetThreadExecutionState with
+  display + system required). Note on the firmware page: "Der Bildschirm bleibt an, …".
+
 ## App update (rebuild choice, asked for by the person; `appupdate.rs`)
 - Source: GitHub "latest release" of IngoPodolak/DetectorPlus (`api.github.com/repos/…/releases/latest`,
   user agent "DetectorPlus-Updater", nothing personal sent). Newer = tag compared number by number

@@ -781,6 +781,8 @@ impl eframe::App for DetectorApp {
             self.update.check_at_start(ctx);
         }
         self.update.poll(ctx);
+        // the screen stays on while a firmware is transferred
+        crate::awake::keep(self.fw.transferring());
         ctx.request_repaint_after(std::time::Duration::from_millis(33));
         // Esc or the mouse's back button = back
         let back_key = ctx.input(|i| i.key_pressed(egui::Key::Escape) || i.pointer.button_pressed(egui::PointerButton::Extra1));

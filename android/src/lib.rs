@@ -11,6 +11,15 @@ static JVM: std::sync::OnceLock<jni::JavaVM> = std::sync::OnceLock::new();
 /// cannot look up the app's own classes).
 static ACTIVITY_CLASS: std::sync::OnceLock<jni::objects::GlobalRef> = std::sync::OnceLock::new();
 
+/// Screen stays on while a firmware is transferred: MainActivity.keepScreenOn(on).
+fn keep_screen_on(on: bool) {
+    let (Some(vm), Some(class)) = (JVM.get(), ACTIVITY_CLASS.get()) else { return };
+    let Ok(env) = vm.attach_current_thread_permanently() else { return };
+    if env.call_static_method(JClass::from(class.as_obj()), "keepScreenOn", "(Z)V", &[jni::objects::JValue::Bool(on as jboolean)]).is_err() {
+        let _ = env.exception_clear();
+    }
+}
+
 /// App update: MainActivity.installApk(path) -> 1 installer open, 0 allow first.
 fn install_apk(path: &str) -> Result<bool, String> {
     let vm = JVM.get().ok_or("Java nicht bereit")?;
@@ -53,6 +62,7 @@ pub extern "system" fn Java_io_github_ingopodolak_detectorplus_MainActivity_nati
     if let Ok(g) = env.new_global_ref(class) {
         let _ = ACTIVITY_CLASS.set(g);
         detector_tool::set_apk_installer(install_apk);
+        detector_tool::set_keep_screen_on(keep_screen_on);
     }
     if let Err(e) = jni_utils::init(&env) {
         eprintln!("Java-Hilfen fehlgeschlagen: {e}");

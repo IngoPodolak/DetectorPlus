@@ -4,6 +4,7 @@
 
 mod app;
 mod appupdate;
+mod awake;
 mod ble;
 mod bootloader;
 mod catalog;
@@ -191,6 +192,12 @@ pub fn set_ble_thread_start(f: fn()) {
 #[cfg(target_os = "android")]
 pub fn set_apk_installer(f: fn(&str) -> Result<bool, String>) {
     let _ = appupdate::APK_INSTALLER.set(f);
+}
+
+/// Android: function that keeps the screen on (firmware transfer).
+#[cfg(target_os = "android")]
+pub fn set_keep_screen_on(f: fn(bool)) {
+    let _ = awake::HOOK.set(f);
 }
 
 /// Called by the Android shell when the phone switches between light and dark.

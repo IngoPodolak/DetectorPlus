@@ -388,6 +388,14 @@ impl FwUpdate {
         }
     }
 
+    /// A real firmware transfer runs or the next one waits in the queue: the
+    /// screen must stay on (a sleeping phone breaks the transfer off).
+    pub fn transferring(&self) -> bool {
+        let real_running = self.entries.iter().any(|e| !e.demo && matches!(e.status, Status::Running(..)));
+        let real_waiting = self.queue.iter().any(|m| self.entries.iter().any(|e| !e.demo && e.mac.eq_ignore_ascii_case(m)));
+        real_running || real_waiting
+    }
+
     /// Place of a detector in the queue (1 = next).
     pub fn queue_pos(&self, mac: &str) -> Option<usize> {
         self.queue.iter().position(|q| q.eq_ignore_ascii_case(mac)).map(|p| p + 1)
@@ -1003,6 +1011,9 @@ impl FwUpdate {
                     ui.label(if self.demo { "Suche Demo-Melder…" } else { "Suche Melder in der Umgebung…" });
                 });
             }
+            if self.transferring() {
+                ui.label(RichText::new("☀ Der Bildschirm bleibt an, bis die Übertragung fertig ist.").color(AMBER_TEXT()));
+            }
         });
     }
 
@@ -1071,7 +1082,8 @@ impl FwUpdate {
                             if !e.fw_before.is_empty() || !e.fw_after.is_empty() {
                                 ui.label(RichText::new(format!("Firmware {} → {}", niko::show_version(&e.fw_before), niko::show_version(&e.fw_after))).small().color(MUTED()));
                             }
-                            Self::status_cell(ui, e, 200.0, &mut set_kind);
+                            let w = ui.available_width().clamp(200.0, 380.0);
+                            Self::status_cell(ui, e, w, &mut set_kind);
                         });
                     });
                 }
@@ -1263,6 +1275,26 @@ mod tests {
 
     fn demo_entry(mac: &str) -> Entry {
         Entry { mac: mac.into(), name: mac.into(), model: String::new(), fw_before: "0218".into(), fw_after: String::new(), status: Status::Waiting, time: String::new(), renamed: String::new(), demo: true, kind: Some(Kind::Master230), short_id: 1, locked: false, id: None, started_at: 0.0, boot: false, address: String::new() }
+    }
+
+    #[test]
+    fn screen_stays_on_while_transferring() {
+        let mut f = FwUpdate::new(false);
+        f.set_mode(UpdateMode::Manual);
+        f.add(demo_entry("D"));
+        let mut e = demo_entry("R");
+        e.demo = false;
+        f.add(e);
+        assert!(!f.transferring());
+        f.enqueue("D");
+        assert!(!f.transferring(), "demo detectors do not keep the screen on");
+        f.enqueue("R");
+        assert!(f.transferring());
+        f.dequeue("R");
+        f.entries[1].status = Status::Running(0.3, "Anwendung übertragen".into());
+        assert!(f.transferring());
+        f.entries[1].status = Status::Done;
+        assert!(!f.transferring());
     }
 
     #[test]

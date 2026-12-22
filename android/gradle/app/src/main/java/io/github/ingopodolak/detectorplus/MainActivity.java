@@ -11,6 +11,7 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowManager;
 import java.io.File;
 
 /**
@@ -63,6 +64,24 @@ public class MainActivity extends NativeActivity {
         } catch (Exception e) {
             return -1;
         }
+    }
+
+    /**
+     * Keeps the screen on while a firmware is transferred (a phone going to
+     * sleep breaks the Bluetooth transfer off). Called from the native app.
+     */
+    public static void keepScreenOn(boolean on) {
+        final MainActivity a = current;
+        if (a == null) {
+            return;
+        }
+        a.runOnUiThread(() -> {
+            if (on) {
+                a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            } else {
+                a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            }
+        });
     }
 
     @Override
