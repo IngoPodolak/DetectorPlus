@@ -22,12 +22,10 @@ jobs:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             test: true
+          # one macOS machine builds both Apple Silicon and Intel
           - os: macos-latest
             target: aarch64-apple-darwin
             test: true
-          - os: macos-latest
-            target: x86_64-apple-darwin
-            test: false
           - os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
             test: true
@@ -52,7 +50,7 @@ jobs:
           set +e
           cargo test --release --target ${{ matrix.target }} 2>&1 | tee test.log
           status=${PIPESTATUS[0]}
-          grep -E "panicked at|^---- |assertion `|left:|right:|error(\[E[0-9]+\])?:|^ +--> " test.log | head -40 | sed 's/^/::error::/'
+          grep -E "panicked at|^---- |left:|right:|error(\[E[0-9]+\])?:|^ +--> " test.log | head -40 | sed 's/^/::error::/'
           exit $status
       - name: Build
         run: cargo build --release --target ${{ matrix.target }}
@@ -67,10 +65,15 @@ jobs:
       - name: Package (macOS app)
         if: runner.os == 'macOS'
         run: |
-          ASSET=DetectorPlus-macos-$([ "${{ matrix.target }}" = "aarch64-apple-darwin" ] && echo apple-silicon || echo intel).zip
+          rustup target add x86_64-apple-darwin
+          cargo build --release --target x86_64-apple-darwin
+          mkdir -p out
+          for T in aarch64-apple-darwin x86_64-apple-darwin; do
+          ASSET=DetectorPlus-macos-$([ "$T" = "aarch64-apple-darwin" ] && echo apple-silicon || echo intel).zip
+          rm -rf dist
           APP="dist/Detector+.app/Contents"
-          mkdir -p "$APP/MacOS" "$APP/Resources" out
-          cp target/${{ matrix.target }}/release/detector_tool "$APP/MacOS/Detector+"
+          mkdir -p "$APP/MacOS" "$APP/Resources"
+          cp target/$T/release/detector_tool "$APP/MacOS/Detector+"
           cat > "$APP/Info.plist" <<'EOF'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -86,6 +89,7 @@ jobs:
           EOF
           cp README.md dist/
           (cd dist && zip -r "../out/$ASSET" .)
+          done
       - name: Package (Linux .tar.gz and .deb)
         if: runner.os == 'Linux'
         run: |
@@ -109,6 +113,8 @@ jobs:
 
   flatpak:
     needs: desktop
+    # also when another system (e.g. a busy macOS machine) did not finish
+    if: always()
     runs-on: ubuntu-latest
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-47
@@ -159,7 +165,7 @@ jobs:
           path: out/*
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: always() && startsWith(github.ref, 'refs/tags/v')
     needs: [desktop, flatpak, android]
     runs-on: ubuntu-latest
     steps:
