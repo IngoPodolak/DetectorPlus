@@ -117,7 +117,7 @@ pub fn run_desktop() -> eframe::Result<()> {
     };
     #[cfg(target_os = "macos")]
     if screenshot.is_some() {
-        use eframe::egui_winit::winit::platform::macos::EventLoopBuilderExtMacOS;
+        use winit::platform::macos::EventLoopBuilderExtMacOS;
         options.event_loop_builder = Some(Box::new(|b| {
             b.with_activate_ignoring_other_apps(false);
         }));
@@ -135,7 +135,7 @@ pub fn run_desktop() -> eframe::Result<()> {
 
 /// Android start: full screen in the phone view, data in the app's own folder.
 #[cfg(target_os = "android")]
-pub fn run_android(android: eframe::egui_winit::winit::platform::android::activity::AndroidApp) -> eframe::Result<()> {
+pub fn run_android(android: winit::platform::android::activity::AndroidApp) -> eframe::Result<()> {
     if let Some(dir) = android.internal_data_path() {
         let _ = fwupdate::APP_DIR.set(dir);
     }

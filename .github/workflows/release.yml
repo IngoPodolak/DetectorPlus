@@ -52,7 +52,7 @@ jobs:
           set +e
           cargo test --release --target ${{ matrix.target }} 2>&1 | tee test.log
           status=${PIPESTATUS[0]}
-          grep -E "panicked at|^---- |assertion|left:|right:" test.log | head -40 | sed 's/^/::error::/'
+          grep -E "panicked at|^---- |assertion `|left:|right:|error(\[E[0-9]+\])?:|^ +--> " test.log | head -40 | sed 's/^/::error::/'
           exit $status
       - name: Build
         run: cargo build --release --target ${{ matrix.target }}
@@ -144,7 +144,7 @@ jobs:
         run: cargo install cargo-apk --locked
       - name: Signing key
         working-directory: android
-        run: keytool -genkeypair -keystore release.keystore -alias detectorplus -keyalg RSA -keysize 2048 -validity 10000 -storepass detectorplus -keypass detectorplus -dname "CN=Detector+"
+        run: keytool -genkeypair -keystore release.keystore -alias detectorplus -keyalg RSA -keysize 2048 -validity 10000 -storepass detectorplus -keypass detectorplus -dname "CN=DetectorPlus"
       - name: Build APK
         working-directory: android
         run: |
