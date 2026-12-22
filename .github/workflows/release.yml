@@ -144,19 +144,40 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: android -> target
-      - name: cargo-apk
-        run: cargo install cargo-apk --locked
-      - name: Signing key
-        working-directory: android
-        run: keytool -genkeypair -keystore release.keystore -alias detectorplus -keyalg RSA -keysize 2048 -validity 10000 -storepass detectorplus -keypass detectorplus -dname "CN=DetectorPlus"
-      - name: Build APK
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: cargo-ndk
+        run: cargo install cargo-ndk --locked
+      - name: Native library (Rust)
         working-directory: android
         run: |
-          export ANDROID_NDK_ROOT="$ANDROID_NDK_LATEST_HOME"
-          export ANDROID_SDK_ROOT="$ANDROID_HOME"
-          cargo apk build --release
-          mkdir -p ../out
-          cp target/release/apk/DetectorPlus.apk ../out/DetectorPlus-android.apk
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          cargo ndk -t arm64-v8a -o build-jni build --release
+          ls -la build-jni/arm64-v8a
+      - name: Java parts of the Bluetooth library
+        working-directory: android
+        run: |
+          META=$(cargo metadata --format-version 1)
+          BT=$(dirname "$(echo "$META" | jq -r '.packages[] | select(.name=="btleplug") | .manifest_path')")
+          JU=$(dirname "$(echo "$META" | jq -r '.packages[] | select(.name=="jni-utils") | .manifest_path')")
+          mkdir -p build-java
+          cp -r "$BT/src/droidplug/java/src/main/java/." build-java/
+          cp -r "$JU/java/src/main/java/." build-java/
+          find build-java -name "*.java" | wc -l
+      - name: Signing key
+        working-directory: android/gradle
+        run: keytool -genkeypair -keystore release.keystore -alias detectorplus -keyalg RSA -keysize 2048 -validity 10000 -storepass detectorplus -keypass detectorplus -dname "CN=DetectorPlus"
+      - name: Build APK (Gradle)
+        working-directory: android/gradle
+        run: |
+          gradle --no-daemon assembleRelease
+          mkdir -p ../../out
+          cp app/build/outputs/apk/release/app-release.apk ../../out/DetectorPlus-android.apk
       - uses: actions/upload-artifact@v4
         with:
           name: out-android

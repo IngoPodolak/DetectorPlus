@@ -139,8 +139,10 @@ pub fn run_android(android: winit::platform::android::activity::AndroidApp) -> e
     if let Some(dir) = android.internal_data_path() {
         let _ = fwupdate::APP_DIR.set(dir);
     }
+    // wgpu (Vulkan): the OpenGL path drew broken letters on some phones
     let options = eframe::NativeOptions {
         android_app: Some(android),
+        renderer: eframe::Renderer::Wgpu,
         ..Default::default()
     };
     eframe::run_native(
@@ -148,7 +150,64 @@ pub fn run_android(android: winit::platform::android::activity::AndroidApp) -> e
         options,
         Box::new(|cc| {
             theme::apply(&cc.egui_ctx);
-            Ok(Box::new(app::DetectorApp::new(None, None, app::View::Phone)))
+            Ok(Box::new(SafeArea(app::DetectorApp::new(None, None, app::View::Phone))))
         }),
     )
+}
+
+/// Space taken by the status bar, navigation bar and keyboard on Android, in
+/// screen pixels (top, bottom, left, right). The Java part of the app reports
+/// it whenever it changes.
+#[cfg(target_os = "android")]
+static INSETS: [std::sync::atomic::AtomicU32; 4] = [const { std::sync::atomic::AtomicU32::new(0) }; 4];
+
+/// Called by the Android shell (MainActivity) with the current system bar /
+/// keyboard sizes in pixels.
+#[cfg(target_os = "android")]
+pub fn set_insets(top: i32, bottom: i32, left: i32, right: i32) {
+    use std::sync::atomic::Ordering::Relaxed;
+    for (slot, v) in INSETS.iter().zip([top, bottom, left, right]) {
+        slot.store(v.max(0) as u32, Relaxed);
+    }
+}
+
+/// Android: function that makes a Bluetooth thread known to Java.
+#[cfg(target_os = "android")]
+pub fn set_ble_thread_start(f: fn()) {
+    let _ = ble::THREAD_START.set(f);
+}
+
+/// Called by the Android shell when the phone switches between light and dark.
+#[cfg(target_os = "android")]
+pub fn set_system_dark(dark: bool) {
+    let _ = dark;
+}
+
+/// Keeps the app out from under the status bar, the navigation bar and the
+/// on-screen keyboard.
+#[cfg(target_os = "android")]
+struct SafeArea(app::DetectorApp);
+
+#[cfg(target_os = "android")]
+impl eframe::App for SafeArea {
+    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        use std::sync::atomic::Ordering::Relaxed;
+        let ppp = ctx.pixels_per_point();
+        let [t, b, l, r] = [0, 1, 2, 3].map(|i| INSETS[i].load(Relaxed) as f32 / ppp);
+        let fill = ctx.style().visuals.panel_fill;
+        let empty = egui::Frame::NONE.fill(fill);
+        if t > 0.5 {
+            egui::TopBottomPanel::top("safe_top").exact_height(t).show_separator_line(false).frame(empty).show(ctx, |_| {});
+        }
+        if b > 0.5 {
+            egui::TopBottomPanel::bottom("safe_bottom").exact_height(b).show_separator_line(false).frame(empty).show(ctx, |_| {});
+        }
+        if l > 0.5 {
+            egui::SidePanel::left("safe_left").exact_width(l).resizable(false).show_separator_line(false).frame(empty).show(ctx, |_| {});
+        }
+        if r > 0.5 {
+            egui::SidePanel::right("safe_right").exact_width(r).resizable(false).show_separator_line(false).frame(empty).show(ctx, |_| {});
+        }
+        self.0.update(ctx, frame);
+    }
 }

@@ -1,5 +1,10 @@
 /target
 /shots
 /android/target
+/android/build-jni
+/android/build-java
+/android/gradle/.gradle
+/android/gradle/app/build
+/android/gradle/build
 *.keystore
 *.png.tmp

@@ -1,7 +1,11 @@
-# Android app (APK) around Detector+. Build: `cargo apk build --release` in this folder.
+# Native part of the Android app. The APK itself is made by the Gradle project
+# in gradle/ (Java shell for Bluetooth, permissions and screen margins):
+#   cargo ndk -t arm64-v8a -o build-jni build --release
+#   (copy the Java sources of btleplug and jni-utils to build-java/, see the workflow)
+#   cd gradle && gradle assembleRelease
 [package]
 name = "detector_plus_android"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2024"
 publish = false
 
@@ -10,34 +14,12 @@ crate-type = ["cdylib"]
 
 [dependencies]
 detector_tool = { path = "..", default-features = false }
-eframe = { version = "0.31", default-features = false, features = ["glow", "android-native-activity"] }
+eframe = { version = "0.31", default-features = false, features = ["glow", "wgpu", "android-native-activity"] }
 winit = { version = "0.30", default-features = false, features = ["android-native-activity"] }
-
-[package.metadata.android]
-package = "io.github.ingopodolak.detectorplus"
-apk_name = "DetectorPlus"
-build_targets = ["aarch64-linux-android"]
-resources = "res"
-
-[package.metadata.android.sdk]
-min_sdk_version = 26
-target_sdk_version = 34
-
-[package.metadata.android.application]
-label = "Detector+"
-icon = "@mipmap/ic_launcher"
-theme = "@android:style/Theme.Black.NoTitleBar"
-
-[package.metadata.android.application.activity]
-config_changes = "orientation|screenSize|screenLayout|keyboardHidden|keyboard|uiMode|density"
-orientation = "unspecified"
-
-[[package.metadata.android.uses_permission]]
-name = "android.permission.INTERNET"
-
-[package.metadata.android.signing.release]
-path = "release.keystore"
-keystore_password = "detectorplus"
+btleplug = "0.11"
+# same version btleplug uses for its Java bridge
+jni = "0.19"
+jni-utils = "0.1.1"
 
 [profile.release]
 opt-level = 3

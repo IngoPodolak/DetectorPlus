@@ -81,6 +81,16 @@ pub struct Ble {
     rx: mpsc::Receiver<Event>,
 }
 
+/// Run on every Bluetooth thread before it is used (Android: makes the thread
+/// known to Java, which the Bluetooth bridge needs).
+pub static THREAD_START: std::sync::OnceLock<fn()> = std::sync::OnceLock::new();
+
+fn thread_start() {
+    if let Some(f) = THREAD_START.get() {
+        f();
+    }
+}
+
 impl Ble {
     pub fn start(repaint: eframe::egui::Context, preferred_service: Option<Uuid>) -> Self {
         let (tx, mut crx) = tokio::sync::mpsc::unbounded_channel::<Cmd>();
@@ -88,7 +98,8 @@ impl Ble {
         std::thread::Builder::new()
             .name("ble".into())
             .spawn(move || {
-                let rt = match tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build() {
+                thread_start();
+                let rt = match tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().on_thread_start(thread_start).build() {
                     Ok(rt) => rt,
                     Err(e) => {
                         let _ = etx.send(Event::NoAdapter(e.to_string()));
@@ -396,10 +407,6 @@ async fn run_sequence(
 }
 
 async fn open_adapter() -> Result<(Adapter, String), String> {
-    // The Android build does not include the Java part Bluetooth needs there yet.
-    if cfg!(target_os = "android") {
-        return Err("Bluetooth ist in der Android-Version noch nicht verfügbar. Der Demo-Modus funktioniert.".into());
-    }
     let manager = Manager::new().await.map_err(|e| format!("Bluetooth nicht verfügbar: {e}"))?;
     let adapters = manager.adapters().await.map_err(|e| format!("Bluetooth nicht verfügbar: {e}"))?;
     let a = adapters.into_iter().next().ok_or_else(|| "Kein Bluetooth-Adapter in diesem PC gefunden.".to_string())?;

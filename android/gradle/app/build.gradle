@@ -1,0 +1,52 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'io.github.ingopodolak.detectorplus'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'io.github.ingopodolak.detectorplus'
+        minSdk 26
+        targetSdk 34
+        versionCode 110
+        versionName '1.1.0'
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+    }
+
+    // key made by the build (see the workflow); the same file must be used
+    // for every version so updates install over the old app
+    signingConfigs {
+        release {
+            storeFile file('../release.keystore')
+            storePassword System.getenv('DETECTORPLUS_KEY_PASSWORD') ?: 'detectorplus'
+            keyAlias 'detectorplus'
+            keyPassword System.getenv('DETECTORPLUS_KEY_PASSWORD') ?: 'detectorplus'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    sourceSets {
+        main {
+            // Java parts of the Bluetooth library (btleplug) and its helper (jni-utils),
+            // copied from their Rust packages by the build
+            java.srcDirs += ['../../build-java']
+            res.srcDirs += ['../../res']
+            jniLibs.srcDirs = ['../../build-jni']
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
