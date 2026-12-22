@@ -22,12 +22,14 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
 uuid = "1"
 
-[target.'cfg(not(target_os = "android"))'.dependencies]
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 rfd = "0.15"
 
-# window system support on Linux (X11 and Wayland)
+# Linux: window system support (X11 and Wayland); file dialogs through the
+# desktop portal, so no GTK is needed (also inside Flatpak)
 [target.'cfg(target_os = "linux")'.dependencies]
 eframe = { version = "0.31", default-features = false, features = ["wayland", "x11"] }
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
 
 [target.'cfg(any(target_os = "macos", target_os = "android"))'.dependencies]
 winit = { version = "0.30", default-features = false }

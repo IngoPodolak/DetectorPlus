@@ -23,7 +23,7 @@ jobs:
             target: x86_64-pc-windows-msvc
             test: true
           # one macOS machine builds both Apple Silicon and Intel
-          - os: macos-latest
+          - os: macos-15
             target: aarch64-apple-darwin
             test: true
           - os: ubuntu-22.04
@@ -115,22 +115,20 @@ jobs:
     needs: desktop
     # also when another system (e.g. a busy macOS machine) did not finish
     if: always()
-    runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-47
-      options: --privileged
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: linux-binary
           path: packaging
-      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
-        with:
-          bundle: DetectorPlus-linux-x64.flatpak
-          manifest-path: packaging/io.github.ingopodolak.DetectorPlus.yml
-          cache-key: flatpak-builder-${{ github.sha }}
-          upload-artifact: false
+      - name: Build Flatpak bundle
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak-builder --user --install-deps-from=flathub --force-clean --repo=repo build packaging/io.github.ingopodolak.DetectorPlus.yml
+          flatpak build-bundle repo DetectorPlus-linux-x64.flatpak io.github.ingopodolak.DetectorPlus --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
       - uses: actions/upload-artifact@v4
         with:
           name: out-flatpak

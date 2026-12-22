@@ -1,9 +1,9 @@
 # Flatpak package of Detector+. The program is built beforehand (cargo build
 # --release) and copied next to this file as "detector_tool".
 app-id: io.github.ingopodolak.DetectorPlus
-runtime: org.gnome.Platform
-runtime-version: '47'
-sdk: org.gnome.Sdk
+runtime: org.freedesktop.Platform
+runtime-version: '25.08'
+sdk: org.freedesktop.Sdk
 command: detector-plus
 finish-args:
   - --share=ipc
