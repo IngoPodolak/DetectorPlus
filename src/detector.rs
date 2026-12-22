@@ -1111,16 +1111,17 @@ impl DetectorTool {
 
     fn real_ui(&mut self, ui: &mut egui::Ui, now: f64) {
         let busy = self.real_busy.clone();
-        ui.horizontal_wrapped(|ui| {
-            if let Some(b) = &busy {
+        // status on its own line and wrapped, so a long message never makes
+        // the page wider than the screen
+        if let Some(b) = &busy {
+            ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label(RichText::new(b).color(AMBER_TEXT()));
-            } else {
-                ui.label(RichText::new(&self.real_status).color(MUTED()));
-            }
-            ui.add_space(12.0);
-            ui.checkbox(&mut self.show_unknown, "Unbekannte Geräte zeigen");
-        });
+                ui.add(egui::Label::new(RichText::new(b).color(AMBER_TEXT())).wrap());
+            });
+        } else if !self.real_status.is_empty() {
+            ui.add(egui::Label::new(RichText::new(&self.real_status).color(MUTED())).wrap());
+        }
+        ui.checkbox(&mut self.show_unknown, "Unbekannte Geräte zeigen");
         ui.add_space(6.0);
         let mut list: Vec<(crate::ble::Found, crate::niko::Advert, Option<Model>)> = self
             .real_found
@@ -1454,7 +1455,10 @@ impl DetectorTool {
             if close {
                 self.close_detector(i);
             }
-            self.tools_fab(ui, i, now);
+            // on phones the round button would cover the page's own controls
+            if !compact(ui) {
+                self.tools_fab(ui, i, now);
+            }
             return;
         }
         if let Some(d) = self.detail {
@@ -1764,8 +1768,10 @@ impl DetectorTool {
     fn tools_fab(&mut self, ui: &mut egui::Ui, i: usize, now: f64) {
         let _ = i;
         let screen = ui.ctx().screen_rect();
+        // the free area: on phones without the status/navigation bar strips
+        let area = ui.ctx().available_rect().intersect(screen);
         let rad = if compact(ui) { 30.0 } else { 40.0 };
-        let c = screen.right_bottom() - vec2(rad + 44.0, rad + 44.0) * if rad < 40.0 { 0.75 } else { 1.0 };
+        let c = area.right_bottom() - vec2(rad + 44.0, rad + 44.0) * if rad < 40.0 { 0.75 } else { 1.0 };
         let ctx = ui.ctx().clone();
         // 0 = closed, 1 = open; everything below follows this smoothly
         let t = ctx.animate_bool_with_time(egui::Id::new("tools_anim"), self.tools_open, 0.22);
@@ -1877,7 +1883,7 @@ impl DetectorTool {
             ui.label(RichText::new("Firmware-Datei prüfen").size(18.0).strong());
             ui.label(RichText::new("Ziehe eine .cyacd- oder .cyacd2-Datei auf das Fenster oder gib den Pfad ein. Die Datei wird nur geprüft, nicht auf den Melder geschrieben.").color(MUTED()));
             ui.horizontal(|ui| {
-                let r = ui.add(egui::TextEdit::singleline(&mut self.fw_path).hint_text("Pfad zur Firmware-Datei").desired_width(420.0));
+                let r = ui.add(egui::TextEdit::singleline(&mut self.fw_path).hint_text("Pfad zur Firmware-Datei").desired_width((ui.available_width() - 90.0).clamp(120.0, 420.0)));
                 let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                 if ui.button("Prüfen").clicked() || enter {
                     run = true;
@@ -1951,7 +1957,7 @@ impl DetectorTool {
             card_frame().show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 if c == 1 && two {
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.label("Funktion:");
                         ui.selectable_value(&mut ch.hvac, false, "Beleuchtung");
                         ui.selectable_value(&mut ch.hvac, true, "HLK (Heizung/Lüftung/Klima)");
@@ -1964,7 +1970,7 @@ impl DetectorTool {
                     combo(ui, ("off", c), "Nachlaufzeit (Ausschaltverzögerung)", &mut ch.off_delay, &TIMER_230, fmt_duration);
                     lux_picker(ui, ("lux", c), &mut ch.lux);
                     ui.checkbox(&mut ch.off_above_lux, "Ausschalten oberhalb des Luxwerts");
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.label("Geräte einschalten:");
                         ui.selectable_value(&mut ch.manual_on, false, "Bei erkannter Bewegung");
                         ui.selectable_value(&mut ch.manual_on, true, "Manuell (z. B. Taster)");
@@ -1978,8 +1984,11 @@ impl DetectorTool {
     fn fine_ui(&mut self, ui: &mut egui::Ui, i: usize) {
         let range = self.devices[i].model.range_m as f32;
         let e = &mut self.devices[i].edit;
-        ui.horizontal_top(|ui| {
-            let size = ui.available_width().min(420.0).max(280.0);
+        // narrow screens: picture above the settings instead of beside them
+        let narrow = ui.available_width() < 760.0;
+        let layout = if narrow { egui::Layout::top_down(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Min) };
+        ui.with_layout(layout, |ui| {
+            let size = if narrow { ui.available_width().min(420.0) } else { ui.available_width().min(420.0).max(280.0) };
             let (r, _) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
             graphics::coverage(ui.painter(), r, range, e.sens, sens_scale, false);
             ui.vertical(|ui| {
@@ -2073,10 +2082,11 @@ impl DetectorTool {
         });
         ui.label(RichText::new("Im Gehtest schaltet jede Erkennung das Licht für 5 Sekunden ein. Der Test läuft, bis du ihn beendest.").color(MUTED()));
         ui.add_space(6.0);
-        let size = ui.available_width().min(ui.available_height().max(360.0)).min(520.0);
+        // leave room on the right for the lamp beside the picture
+        let size = (ui.available_width() - 72.0).min(ui.available_height().max(360.0)).min(520.0).max(200.0);
         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), size), Sense::hover());
         let light_on = self.walk.running && now < self.walk.light_until;
-        let room = egui::Rect::from_center_size(r.center(), vec2(size, size));
+        let room = egui::Rect::from_center_size(r.center() - vec2(if r.width() < size + 140.0 { 30.0 } else { 0.0 }, 0.0), vec2(size, size));
         let (c, ppm) = graphics::coverage(ui.painter(), room, range, sens, sens_scale, light_on);
         graphics::bulb(ui.painter(), room.right_top() + vec2(24.0, 30.0), 12.0, light_on);
         if self.walk.running {
@@ -2130,37 +2140,73 @@ impl ListGeom {
     }
 }
 
+/// Too little room for label and control side by side (phones): the label
+/// goes above the control.
+fn stacked(ui: &egui::Ui) -> bool {
+    ui.available_width() < 560.0
+}
+
 fn combo<T: PartialEq + Copy>(ui: &mut egui::Ui, id: impl std::hash::Hash, label: &str, v: &mut T, opts: &[T], fmt: impl Fn(T) -> String) {
-    ui.horizontal(|ui| {
-        form_label(ui, label);
-        egui::ComboBox::from_id_salt(id).width(200.0).selected_text(fmt(*v)).height(320.0).show_ui(ui, |ui| {
+    let show = |ui: &mut egui::Ui, w: f32, v: &mut T| {
+        egui::ComboBox::from_id_salt(id).width(w).selected_text(fmt(*v)).height(320.0).show_ui(ui, |ui| {
             for o in opts {
                 ui.selectable_value(v, *o, fmt(*o));
             }
         });
-    });
+    };
+    if stacked(ui) {
+        ui.label(label);
+        let w = (ui.available_width() - 24.0).min(280.0);
+        show(ui, w, v);
+        ui.add_space(4.0);
+    } else {
+        ui.horizontal(|ui| {
+            form_label(ui, label);
+            show(ui, 200.0, v);
+        });
+    }
 }
 
 fn lux_picker(ui: &mut egui::Ui, id: impl std::hash::Hash, lux: &mut u32) {
-    ui.horizontal(|ui| {
-        form_label(ui, "Luxwert");
+    let _ = id;
+    let slider = |ui: &mut egui::Ui, lux: &mut u32| {
         let mut idx = LUX.iter().position(|l| l == lux).unwrap_or(7);
         let r = ui.add(egui::Slider::new(&mut idx, 0..=LUX.len() - 1).show_value(false));
-        let _ = id;
         if r.changed() {
             *lux = LUX[idx];
         }
         ui.label(RichText::new(fmt_lux(*lux)).strong().color(AMBER_TEXT()));
-    });
+    };
+    if stacked(ui) {
+        ui.label("Luxwert");
+        ui.horizontal(|ui| {
+            ui.spacing_mut().slider_width = (ui.available_width() - 90.0).max(120.0);
+            slider(ui, lux);
+        });
+    } else {
+        ui.horizontal(|ui| {
+            form_label(ui, "Luxwert");
+            slider(ui, lux);
+        });
+    }
 }
 
 fn sens_row(ui: &mut egui::Ui, label: &str, v: &mut u8, col: Color32) {
-    ui.horizontal(|ui| {
-        ui.add_sized([110.0, 20.0], egui::Label::new(RichText::new(label).color(col)));
-        for (k, n) in SENS_NAMES.iter().enumerate() {
-            ui.selectable_value(v, k as u8, *n);
-        }
-    });
+    if stacked(ui) {
+        ui.label(RichText::new(label).color(col));
+        ui.horizontal_wrapped(|ui| {
+            for (k, n) in SENS_NAMES.iter().enumerate() {
+                ui.selectable_value(v, k as u8, *n);
+            }
+        });
+    } else {
+        ui.horizontal(|ui| {
+            ui.add_sized([110.0, 20.0], egui::Label::new(RichText::new(label).color(col)));
+            for (k, n) in SENS_NAMES.iter().enumerate() {
+                ui.selectable_value(v, k as u8, *n);
+            }
+        });
+    }
 }
 
 fn form_label(ui: &mut egui::Ui, text: &str) {

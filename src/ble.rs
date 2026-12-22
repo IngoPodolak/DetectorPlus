@@ -146,6 +146,10 @@ impl Ble {
                                         if let Some(mut s) = det.take() {
                                             s.close().await;
                                         }
+                                        // searching while talking to a detector disturbs the
+                                        // connection (Android in particular): stop it first
+                                        let _ = central.stop_scan().await;
+                                        send(Event::Scanning(false));
                                         det_send(DetEvent::Status("Verbinde…".into()));
                                         let r = async {
                                             let mut s = crate::detble::open(&central, &id).await?;
@@ -155,8 +159,19 @@ impl Ble {
                                             }
                                             det_send(DetEvent::Status("Anmelden…".into()));
                                             if let Err(e) = s.login(pin).await {
+                                                // no answer: start the connection once more from scratch
                                                 s.close().await;
-                                                return Err(e);
+                                                if e.contains("Falscher PIN") || e.contains("lehnt") {
+                                                    return Err(e);
+                                                }
+                                                tokio::time::sleep(std::time::Duration::from_millis(1200)).await;
+                                                det_send(DetEvent::Status("Neu verbinden…".into()));
+                                                s = crate::detble::open(&central, &id).await?;
+                                                det_send(DetEvent::Status("Anmelden…".into()));
+                                                if let Err(e) = s.login(pin).await {
+                                                    s.close().await;
+                                                    return Err(e);
+                                                }
                                             }
                                             det_send(DetEvent::Status("Einstellungen lesen…".into()));
                                             match s.read_all().await {

@@ -108,6 +108,13 @@ pub async fn open(central: &Adapter, id: &PeripheralId) -> Result<Session, Strin
     let p = central.peripheral(id).await.map_err(|e| format!("Melder nicht gefunden: {e}"))?;
     let mut last = String::new();
     let mut ok = p.is_connected().await.unwrap_or(false);
+    // Android: a connection left over from before may no longer deliver
+    // answers; close it and start clean
+    if ok && cfg!(target_os = "android") {
+        let _ = tokio::time::timeout(Duration::from_millis(3000), p.disconnect()).await;
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        ok = false;
+    }
     for _ in 0..3 {
         if ok {
             break;

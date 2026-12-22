@@ -302,6 +302,12 @@ One telegram sequence at a time; further ones wait in a queue (original: one-slo
   BLUETOOTH_CONNECT (Android 12+) or location (older), and reports the system bar / keyboard sizes
   (kept free as empty margins) and light/dark. Bluetooth threads are attached to the Java VM.
   Rendering uses wgpu (Vulkan); the OpenGL path showed broken letters on a Pixel 10 Pro.
+- Connecting to a Bluetooth detector stops the device search first (searching during the
+  connection made Android detectors stop answering), closes a left-over Android connection before
+  opening a new one, and when the login gets no answer reconnects once from scratch (rebuild choice).
+- Phone widths: label-above-control layout below 560 pt (combo boxes, lux slider, sensitivity rows),
+  sensitivity picture above the settings below 760 pt, wrapped rows and status lines; the tools
+  button is placed inside the free area (not under system bars) and hidden on sub-pages on phones.
 - Android limits: no file open/save dialogs yet; every build has a newly made signing key, so an
   older install has to be removed before installing a new APK.
 

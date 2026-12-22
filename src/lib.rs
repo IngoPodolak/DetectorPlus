@@ -39,6 +39,7 @@ pub fn run_desktop() -> eframe::Result<()> {
     let mut screenshot: Option<std::path::PathBuf> = None;
     let mut start_page: Option<String> = None;
     let mut view = app::View::Tablet;
+    let mut size: Option<[f32; 2]> = None;
     let mut i = 1;
     while i < args.len() {
         match args[i].as_str() {
@@ -52,6 +53,13 @@ pub fn run_desktop() -> eframe::Result<()> {
             }
             "--view" if i + 1 < args.len() => {
                 view = app::View::from_arg(&args[i + 1]);
+                i += 1;
+            }
+            // `--size 456x900`: exact window size in points (checks for phones)
+            "--size" if i + 1 < args.len() => {
+                if let Some((w, h)) = args[i + 1].split_once('x').and_then(|(w, h)| Some((w.parse::<f32>().ok()?, h.parse::<f32>().ok()?))) {
+                    size = Some([w, h]);
+                }
                 i += 1;
             }
             _ => {}
@@ -100,7 +108,7 @@ pub fn run_desktop() -> eframe::Result<()> {
         .with_title("Detector+")
         .with_app_id("io.github.ingopodolak.DetectorPlus")
         .with_icon(egui::IconData { rgba: graphics::app_icon(64).into_raw(), width: 64, height: 64 })
-        .with_inner_size(view.size())
+        .with_inner_size(size.unwrap_or(view.size()))
         .with_min_inner_size([340.0, 520.0]);
     if screenshot.is_some() {
         viewport = viewport.with_active(false);

@@ -1,3 +1,9 @@
+**Neu in 1.1.1**
+- Bluetooth: Beim Verbinden wird die Gerätesuche angehalten, eine hängende Verbindung wird
+  neu aufgebaut (gegen das Hängen bei „Einstellungen lesen…“ / „keine Antwort“ auf Android).
+- Smartphone: Kanal-, Empfindlichkeits-, Info- und Gehtest-Seite sowie die Melderliste passen
+  jetzt in die Bildschirmbreite; der runde Werkzeug-Knopf verdeckt auf Unterseiten nichts mehr.
+
 **Neu in 1.1**
 - **Dunkelmodus:** im Seitenmenü unter „Darstellung“ – Hell, Dunkel oder wie das System.
 - **Android:** Bluetooth-Anbindung für Melder und den Universal-RC-Adapter eingebaut (beim ersten

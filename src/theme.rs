@@ -248,6 +248,19 @@ pub fn title(text: impl Into<String>, size: f32) -> egui::RichText {
 
 fn load_fonts(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
+    // `DETECTOR_FONTS=standard`: only the built-in fonts, to check the layout
+    // the way it looks on a phone without the PC's fonts
+    if std::env::var("DETECTOR_FONTS").is_ok_and(|v| v == "standard") {
+        let list = fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
+        fonts.families.insert(bold(), list);
+        ctx.set_fonts(fonts);
+        return;
+    }
+    // Android: the phone's own UI font
+    if let Ok(data) = std::fs::read("/system/fonts/Roboto-Regular.ttf") {
+        fonts.font_data.insert("android_regular".into(), std::sync::Arc::new(egui::FontData::from_owned(data)));
+        fonts.families.entry(FontFamily::Proportional).or_default().insert(0, "android_regular".into());
+    }
     let dir = std::env::var("WINDIR").map(|w| format!("{w}\\Fonts")).unwrap_or_else(|_| "C:\\Windows\\Fonts".into());
     let read = |names: &[&str]| -> Option<Vec<u8>> {
         names.iter().find_map(|n| std::fs::read(format!("{dir}\\{n}")).ok()).or_else(|| {
