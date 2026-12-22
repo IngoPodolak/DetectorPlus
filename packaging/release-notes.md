@@ -1,3 +1,8 @@
+**Neu in 1.1.3**
+- **App-Update eingebaut:** Detector+ sucht beim Start nach einer neuen Version und aktualisiert sich
+  auf Knopfdruck selbst („Jetzt aktualisieren“ auf der Startseite oder unter Info → App-Update).
+  Ab dieser Version muss nicht mehr neu installiert werden.
+
 **Neu in 1.1.2**
 - Firmware-Update: Melder, deren Update abgebrochen ist und die noch im Bootloader hängen
   („Niko Boot“), erscheinen bei der Suche in der Liste – rot markiert – und lassen sich erneut

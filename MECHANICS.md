@@ -300,6 +300,27 @@ One telegram sequence at a time; further ones wait in a queue (original: one-slo
 - Start option `--theme hell|dunkel|system` (or environment variable `DETECTOR_THEME`) for this run only,
   not saved. Screenshot runs (`--screenshot`) are light unless asked and never save the choice.
 
+## App update (rebuild choice, asked for by the person; `appupdate.rs`)
+- Source: GitHub "latest release" of IngoPodolak/DetectorPlus (`api.github.com/repos/…/releases/latest`,
+  user agent "DetectorPlus-Updater", nothing personal sent). Newer = tag compared number by number
+  with the app's own version (`v1.10.0` > `1.9.0`).
+- Checked once at start (switch "Beim Start automatisch nach Updates suchen", default on, kept in
+  `app_update.txt`). Newer version: amber card on the start page ("Jetzt aktualisieren" / "Später")
+  and in Info → "App-Update" (with "Was ist neu?" from the release text, "Nach Updates suchen",
+  "Download-Seite").
+- File per system: Windows `DetectorPlus-windows-x64.zip` (the .exe is swapped: running file renamed
+  to `….alt`, removed at the next start), macOS zip for the processor (the `Detector+.app` bundle is
+  swapped, then `open -n`), Linux `.tar.gz` (binary swapped), `.deb` (`pkexec dpkg -i`, else the
+  system installer opens the file), Flatpak (`flatpak-spawn --host flatpak install --user --reinstall`,
+  needs `--talk-name=org.freedesktop.Flatpak`, from 1.1.3), Android APK (system installer through
+  `MainActivity.installApk` and `UpdateProvider` – content://…update/, permission
+  REQUEST_INSTALL_PACKAGES; Android asks once to allow installs from Detector+). The download lands
+  in `<data>/update/` (removed at the next start).
+- Android updates only install over the old app when every version has the same signing key: the
+  workflow takes it from the repository secrets ANDROID_KEYSTORE_B64 / DETECTORPLUS_KEY_PASSWORD
+  (local copy in `android/release.keystore`, not in git); without them it makes a throw-away key.
+- Screenshot routes: `app-update` (Info page), `start-update` (start page), both with a pretend 1.2.0.
+
 ## Platforms and packages (rebuild choices)
 - Windows, macOS (Apple Silicon + Intel), Linux (.tar.gz, .deb via cargo-deb, Flatpak with the
   Freedesktop 25.08 runtime; file dialogs through the desktop portal) and Android (.apk), built by

@@ -16,6 +16,8 @@ finish-args:
   - --allow=bluetooth
   # firmware packages, manuals and exported files
   - --filesystem=home
+  # app update: installs the new bundle through flatpak on the host
+  - --talk-name=org.freedesktop.Flatpak
 modules:
   - name: detector-plus
     buildsystem: simple

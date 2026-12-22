@@ -2,12 +2,16 @@ package io.github.ingopodolak.detectorplus;
 
 import android.Manifest;
 import android.app.NativeActivity;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.View;
 import android.view.WindowInsets;
+import java.io.File;
 
 /**
  * Shell around the native Detector+ app: starts the Bluetooth bridge, asks for
@@ -25,8 +29,45 @@ public class MainActivity extends NativeActivity {
 
     private static native void nativeNight(boolean night);
 
+    /** The running activity, for the app update. */
+    private static volatile MainActivity current;
+
+    /**
+     * App update: hands the downloaded APK (in files/update/) to the system
+     * installer. Returns 1 when the installer opened, 0 when installing from
+     * this app must first be allowed (the settings page is opened), -1 on error.
+     * Called from the native app on a worker thread.
+     */
+    public static int installApk(String path) {
+        final MainActivity a = current;
+        if (a == null) {
+            return -1;
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
+                a.runOnUiThread(() -> {
+                    Intent s = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName()));
+                    s.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    a.startActivity(s);
+                });
+                return 0;
+            }
+            Uri uri = Uri.parse("content://" + a.getPackageName() + ".update/" + new File(path).getName());
+            a.runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_VIEW);
+                i.setDataAndType(uri, "application/vnd.android.package-archive");
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                a.startActivity(i);
+            });
+            return 1;
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        current = this;
         nativeInit();
         super.onCreate(savedInstanceState);
         askPermissions();

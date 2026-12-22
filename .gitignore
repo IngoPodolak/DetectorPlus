@@ -7,4 +7,5 @@
 /android/gradle/app/build
 /android/gradle/build
 *.keystore
+*.passwort.txt
 *.png.tmp

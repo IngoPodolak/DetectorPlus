@@ -7,6 +7,26 @@ use jni::sys::{jboolean, jint};
 use winit::platform::android::activity::AndroidApp;
 
 static JVM: std::sync::OnceLock<jni::JavaVM> = std::sync::OnceLock::new();
+/// MainActivity's class (found once on the Java main thread; other threads
+/// cannot look up the app's own classes).
+static ACTIVITY_CLASS: std::sync::OnceLock<jni::objects::GlobalRef> = std::sync::OnceLock::new();
+
+/// App update: MainActivity.installApk(path) -> 1 installer open, 0 allow first.
+fn install_apk(path: &str) -> Result<bool, String> {
+    let vm = JVM.get().ok_or("Java nicht bereit")?;
+    let class = ACTIVITY_CLASS.get().ok_or("Java nicht bereit")?;
+    let env = vm.attach_current_thread_permanently().map_err(|e| e.to_string())?;
+    let jpath = env.new_string(path).map_err(|e| e.to_string())?;
+    let r = env
+        .call_static_method(JClass::from(class.as_obj()), "installApk", "(Ljava/lang/String;)I", &[jni::objects::JValue::Object(jpath.into())])
+        .and_then(|v| v.i())
+        .map_err(|e| e.to_string())?;
+    match r {
+        1 => Ok(true),
+        0 => Ok(false),
+        _ => Err("Das Android-Installationsprogramm ließ sich nicht öffnen.".into()),
+    }
+}
 
 /// Bluetooth threads talk to Java, so each one is attached to the Java VM.
 fn attach_thread() {
@@ -25,10 +45,14 @@ fn android_main(app: AndroidApp) {
 /// Called once from MainActivity.onCreate on the Java main thread, so the
 /// Bluetooth bridge finds the app's Java classes.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_io_github_ingopodolak_detectorplus_MainActivity_nativeInit(env: JNIEnv, _class: JClass) {
+pub extern "system" fn Java_io_github_ingopodolak_detectorplus_MainActivity_nativeInit(env: JNIEnv, class: JClass) {
     if let Ok(vm) = env.get_java_vm() {
         let _ = JVM.set(vm);
         detector_tool::set_ble_thread_start(attach_thread);
+    }
+    if let Ok(g) = env.new_global_ref(class) {
+        let _ = ACTIVITY_CLASS.set(g);
+        detector_tool::set_apk_installer(install_apk);
     }
     if let Err(e) = jni_utils::init(&env) {
         eprintln!("Java-Hilfen fehlgeschlagen: {e}");

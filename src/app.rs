@@ -100,6 +100,9 @@ pub struct DetectorApp {
     page_shown_at: f64,
     /// the light/dark choice is saved for the next start (not in screenshot runs)
     save_theme: bool,
+    /// updating the app itself (GitHub releases)
+    update: crate::appupdate::AppUpdate,
+    update_checked: bool,
 }
 
 impl DetectorApp {
@@ -116,6 +119,11 @@ impl DetectorApp {
         // the screenshot run neither reads nor writes the saved firmware/list
         let mut fw = crate::fwupdate::FwUpdate::new(screenshot.is_none());
         let mut support_phone = false;
+        let mut update = crate::appupdate::AppUpdate::new(screenshot.is_none());
+        if screenshot.is_none() {
+            // the old program file of the last update is not needed any more
+            crate::appupdate::cleanup();
+        }
         let drawer_open = start.as_deref() == Some("menu");
         let pending_help = start.as_deref().and_then(|s| s.strip_prefix("hilfe:")).map(str::to_string);
         let page = match start.as_deref() {
@@ -131,6 +139,15 @@ impl DetectorApp {
                 _ => Page::Bluetooth,
             },
             Some("firmware") => Page::Firmware,
+            // as if a newer version were published (screenshot check)
+            Some("app-update") => {
+                update.demo_available();
+                Page::About
+            }
+            Some("start-update") => {
+                update.demo_available();
+                Page::Start
+            }
             Some("cloud") => Page::Cloud,
             Some("handbuch") | Some("manuals") => Page::Manuals,
             Some("firmware-auto") => {
@@ -206,6 +223,8 @@ impl DetectorApp {
             drawer_open,
             page_shown_at: 0.0,
             save_theme,
+            update,
+            update_checked: false,
         }
     }
 
@@ -401,6 +420,8 @@ impl DetectorApp {
                 let state = if self.cloud.logged_in() { "Angemeldet · alle Funktionen" } else { "Ohne Anmeldung · Bluetooth®- und Infrarot-Funktionen" };
                 ui.label(RichText::new(state).size(if phone { 14.0 } else { 15.5 }).color(crate::widgets::GREY_TEXT()));
                 ui.add_space(if phone { 10.0 } else { 18.0 });
+                // a newer version of the app is out
+                self.update.banner(ui);
                 let items: [(graphics::Pic, &str, &str); 7] = [
                     (graphics::Pic::Dome, "Bluetooth®-Melder", "Melder in der Nähe suchen, verbinden und einstellen"),
                     (graphics::Pic::Remote, "Universal RC Sender", "Infrarot-Melder über den BLE-IR-Adapter"),
@@ -645,6 +666,11 @@ impl DetectorApp {
             ui.label(RichText::new("Infrarot: echte Verbindung zum BLE-IR-Adapter, 41-400/41-700 und alle Universal-RC-Melder.").color(MUTED()));
             ui.label(RichText::new("Unabhängiges Projekt, nicht vom Hersteller der Melder.").color(MUTED()));
         });
+        // updating the app itself
+        ui.add_space(18.0);
+        ui.label(title("App-Update", title_size(ui, 26.0)));
+        ui.add_space(4.0);
+        self.update.card(ui);
         // light / dark look (also in the side menu)
         ui.add_space(18.0);
         ui.label(title("Darstellung", title_size(ui, 26.0)));
@@ -750,6 +776,11 @@ impl eframe::App for DetectorApp {
             crate::help::open(ctx, &k);
         }
         self.pump_ble(ctx);
+        if !self.update_checked {
+            self.update_checked = true;
+            self.update.check_at_start(ctx);
+        }
+        self.update.poll(ctx);
         ctx.request_repaint_after(std::time::Duration::from_millis(33));
         // Esc or the mouse's back button = back
         let back_key = ctx.input(|i| i.key_pressed(egui::Key::Escape) || i.pointer.button_pressed(egui::PointerButton::Extra1));

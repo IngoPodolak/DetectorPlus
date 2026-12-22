@@ -3,6 +3,7 @@
 // start from here.
 
 mod app;
+mod appupdate;
 mod ble;
 mod bootloader;
 mod catalog;
@@ -183,6 +184,13 @@ pub fn set_insets(top: i32, bottom: i32, left: i32, right: i32) {
 #[cfg(target_os = "android")]
 pub fn set_ble_thread_start(f: fn()) {
     let _ = ble::THREAD_START.set(f);
+}
+
+/// Android: function that hands a downloaded APK to the system installer
+/// (app update); Ok(false) = installing from this app must be allowed first.
+#[cfg(target_os = "android")]
+pub fn set_apk_installer(f: fn(&str) -> Result<bool, String>) {
+    let _ = appupdate::APK_INSTALLER.set(f);
 }
 
 /// Called by the Android shell when the phone switches between light and dark.

@@ -170,11 +170,24 @@ jobs:
           cp -r "$BT/src/droidplug/java/src/main/java/." build-java/
           cp -r "$JU/java/src/main/java/." build-java/
           find build-java -name "*.java" | wc -l
+      # the same key for every version, so the in-app update installs over the
+      # old app (repository secrets); without them a throw-away key is made
       - name: Signing key
         working-directory: android/gradle
-        run: keytool -genkeypair -keystore release.keystore -alias detectorplus -keyalg RSA -keysize 2048 -validity 10000 -storepass detectorplus -keypass detectorplus -dname "CN=DetectorPlus"
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > release.keystore
+            echo "Fester Signierschlüssel aus den Repository-Secrets"
+          else
+            echo "::warning::Kein ANDROID_KEYSTORE_B64-Secret: Einmal-Schlüssel, App-Update auf Android nicht möglich"
+            keytool -genkeypair -keystore release.keystore -alias detectorplus -keyalg RSA -keysize 2048 -validity 10000 -storepass detectorplus -keypass detectorplus -dname "CN=DetectorPlus"
+          fi
       - name: Build APK (Gradle)
         working-directory: android/gradle
+        env:
+          DETECTORPLUS_KEY_PASSWORD: ${{ secrets.DETECTORPLUS_KEY_PASSWORD }}
         run: |
           gradle --no-daemon assembleRelease
           mkdir -p ../../out
