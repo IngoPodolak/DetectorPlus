@@ -248,6 +248,49 @@ pub struct Entry {
     locked: bool,
     id: Option<btleplug::platform::PeripheralId>,
     started_at: f64,
+    /// Seen as "Niko Boot": an update was interrupted and the detector waits
+    /// in its bootloader.
+    pub boot: bool,
+    /// Bluetooth address it was seen under (to recognise it in the bootloader).
+    address: String,
+}
+
+/// Detector kinds a person can pick for a detector stuck in the bootloader
+/// (the bootloader does not tell its kind).
+/// Type column of a detector found only in the bootloader, kind not known yet.
+pub const BOOT_MODEL: &str = "Im Bootloader";
+
+pub const BOOT_KINDS: [Kind; 5] = [Kind::Master230, Kind::Slave230, Kind::DaliBms, Kind::DaliStandard, Kind::DaliComfort];
+
+fn kinds_file() -> PathBuf {
+    data_dir().join("update_typen.txt")
+}
+
+/// Kinds remembered when an update started: Bluetooth address → kind, so a
+/// detector that hangs in the bootloader afterwards is recognised.
+fn remembered_kinds() -> Vec<(String, Kind)> {
+    std::fs::read_to_string(kinds_file())
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|l| {
+            let (a, k) = l.split_once(';')?;
+            let k = BOOT_KINDS.get(k.trim().parse::<usize>().ok()?)?;
+            Some((a.trim().to_string(), *k))
+        })
+        .collect()
+}
+
+fn remember_kind(address: &str, kind: Kind) {
+    if address.is_empty() {
+        return;
+    }
+    let mut v = remembered_kinds();
+    v.retain(|(a, _)| !a.eq_ignore_ascii_case(address));
+    v.push((address.to_string(), kind));
+    let start = v.len().saturating_sub(500);
+    let text: String = v[start..].iter().map(|(a, k)| format!("{a};{}\n", BOOT_KINDS.iter().position(|x| x == k).unwrap_or(0))).collect();
+    let _ = std::fs::create_dir_all(data_dir());
+    let _ = std::fs::write(kinds_file(), text);
 }
 
 pub struct FwUpdate {
@@ -417,14 +460,29 @@ impl FwUpdate {
     }
 
     fn add(&mut self, mut e: Entry) {
-        if let Some(k) = self.entries.iter().position(|x| x.mac.eq_ignore_ascii_case(&e.mac)) {
+        let same = |x: &Entry| x.mac.eq_ignore_ascii_case(&e.mac) || (!e.address.is_empty() && x.address.eq_ignore_ascii_case(&e.address));
+        if let Some(k) = self.entries.iter().position(same) {
+            if matches!(self.entries[k].status, Status::Running(..)) {
+                // the update itself switches between application and bootloader
+                return;
+            }
             if e.id.is_some() {
                 self.entries[k].id = e.id;
             }
-            if self.entries[k].kind.is_none() {
+            if !e.address.is_empty() {
+                self.entries[k].address = e.address.clone();
+            }
+            if self.entries[k].boot != e.boot {
+                self.entries[k].boot = e.boot;
+                self.dirty_list = true;
+            }
+            if self.entries[k].kind.is_none() && e.kind.is_some() {
                 self.entries[k].kind = e.kind;
                 self.entries[k].short_id = e.short_id;
                 self.entries[k].locked = e.locked;
+                if self.entries[k].model.is_empty() || self.entries[k].model == BOOT_MODEL {
+                    self.entries[k].model = e.model.clone();
+                }
             }
             // a failed detector that shows up again gets another try (only "Alle automatisch")
             if matches!(self.entries[k].status, Status::Failed(_)) && self.auto && self.mode == UpdateMode::All {
@@ -436,9 +494,10 @@ impl FwUpdate {
         // listed first; only "Alle automatisch" queues it right away
         e.status = Status::Found;
         let mac = e.mac.clone();
+        let known = e.demo || e.kind.is_some();
         self.entries.push(e);
         self.dirty_list = true;
-        if self.mode == UpdateMode::All {
+        if self.mode == UpdateMode::All && known {
             self.enqueue(&mac);
         }
     }
@@ -458,8 +517,28 @@ impl FwUpdate {
         }
         if self.auto && self.demo && now >= self.next_demo_at {
             self.next_demo_at = now + 1.6;
-            // the next demo detector "comes into range"
-            if let Some(d) = det.devices.iter().find(|d| d.real.is_none() && !self.entries.iter().any(|e| e.mac == d.mac)) {
+            // the next demo detector "comes into range"; first one whose
+            // earlier update broke off and that waits in the bootloader
+            if !self.entries.iter().any(|e| e.demo && e.mac == DEMO_BOOT_MAC) {
+                self.add(Entry {
+                    mac: DEMO_BOOT_MAC.into(),
+                    name: "Niko Boot".into(),
+                    model: Kind::Master230.label().into(),
+                    fw_before: String::new(),
+                    fw_after: String::new(),
+                    status: Status::Waiting,
+                    time: Self::now_text(),
+                    renamed: String::new(),
+                    demo: true,
+                    kind: Some(Kind::Master230),
+                    short_id: 0,
+                    locked: false,
+                    id: None,
+                    started_at: 0.0,
+                    boot: true,
+                    address: DEMO_BOOT_MAC.into(),
+                });
+            } else if let Some(d) = det.devices.iter().find(|d| d.real.is_none() && !self.entries.iter().any(|e| e.mac == d.mac)) {
                 let e = Entry {
                     mac: d.mac.clone(),
                     name: d.saved.name.clone(),
@@ -475,18 +554,42 @@ impl FwUpdate {
                     locked: false,
                     id: None,
                     started_at: 0.0,
+                    boot: false,
+                    address: String::new(),
                 };
                 self.add(e);
             }
         }
         if self.auto && !self.demo {
+            let remembered = if self.real_found.iter().any(|f| f.name == "Niko Boot") { remembered_kinds() } else { Vec::new() };
             let found: Vec<Entry> = self
                 .real_found
                 .iter()
                 .filter_map(|f| {
                     let a = niko::advert_of(&f.name, &f.manufacturer)?;
                     if a.boot {
-                        return None;
+                        // interrupted update: list it so it can be updated again;
+                        // the kind comes from the list or from the last update start
+                        let known = self.entries.iter().find(|e| e.address.eq_ignore_ascii_case(&f.address) || e.mac.eq_ignore_ascii_case(&f.address));
+                        let kind = known.and_then(|e| e.kind).or_else(|| remembered.iter().find(|(ad, _)| ad.eq_ignore_ascii_case(&f.address)).map(|(_, k)| *k));
+                        return Some(Entry {
+                            mac: f.address.clone(),
+                            name: "Niko Boot".into(),
+                            model: kind.map(|k| k.label().to_string()).unwrap_or_else(|| BOOT_MODEL.into()),
+                            fw_before: String::new(),
+                            fw_after: String::new(),
+                            status: Status::Waiting,
+                            time: Self::now_text(),
+                            renamed: String::new(),
+                            demo: false,
+                            kind,
+                            short_id: 0,
+                            locked: false,
+                            id: Some(f.id.clone()),
+                            started_at: 0.0,
+                            boot: true,
+                            address: f.address.clone(),
+                        });
                     }
                     let m = crate::detector::model_of(&a)?;
                     Some(Entry {
@@ -504,6 +607,8 @@ impl FwUpdate {
                         locked: a.locked,
                         id: Some(f.id.clone()),
                         started_at: 0.0,
+                        boot: false,
+                        address: f.address.clone(),
                     })
                 })
                 .collect();
@@ -531,6 +636,7 @@ impl FwUpdate {
                     let e = &mut self.entries[k];
                     e.fw_after = v.clone();
                     e.status = Status::Done;
+                    e.boot = false;
                     e.time = Self::now_text();
                     if let Some(d) = det.devices.iter_mut().find(|d| d.mac == e.mac) {
                         d.fw_app = v.clone();
@@ -556,6 +662,10 @@ impl FwUpdate {
 
     fn start(&mut self, k: usize, now: f64) {
         let demo = self.entries[k].demo;
+        if !demo && self.entries[k].kind.is_none() {
+            self.entries[k].status = Status::Failed(if self.entries[k].boot { "Melder-Typ wählen".into() } else { "Melder-Typ unbekannt".into() });
+            return;
+        }
         let Some(target) = self.target(self.entries[k].kind, demo) else {
             self.entries[k].status = Status::Failed("kein Firmware-Paket gewählt".into());
             return;
@@ -604,7 +714,15 @@ impl FwUpdate {
             return;
         };
         let e = &self.entries[k];
-        let rename = self.rename.then(|| Self::new_name(&self.pattern, &e.name, &niko::show_version(&target), &e.mac));
+        // remembered so the detector is recognised if the update breaks off in the bootloader
+        if self.save_list {
+            remember_kind(&e.address, kind);
+            if !e.mac.eq_ignore_ascii_case(&e.address) {
+                remember_kind(&e.mac, kind);
+            }
+        }
+        // a detector found only in the bootloader has no name of its own to build on
+        let rename = (self.rename && e.name != "Niko Boot").then(|| Self::new_name(&self.pattern, &e.name, &niko::show_version(&target), &e.mac));
         self.requests.push(crate::ble::Cmd::FwUpdate(FwJob { id, mac: e.mac.clone(), kind, short_id: e.short_id, pin, images, rename }));
         self.entries[k].status = Status::Running(0.0, "Verbinden".into());
         self.entries[k].started_at = now;
@@ -631,6 +749,7 @@ impl FwUpdate {
                     e.time = Self::now_text();
                     if *ok {
                         e.status = Status::Done;
+                        e.boot = false;
                         e.fw_after = app_after.clone();
                         if let Some(n) = renamed {
                             e.renamed = n.clone();
@@ -693,6 +812,8 @@ impl FwUpdate {
                 locked: false,
                 id: None,
                 started_at: 0.0,
+                boot: false,
+                address: String::new(),
             });
         }
     }
@@ -890,9 +1011,11 @@ impl FwUpdate {
             ui.set_width(ui.available_width());
             let done = self.entries.iter().filter(|e| e.status == Status::Done).count();
             let failed = self.entries.iter().filter(|e| matches!(e.status, Status::Failed(_))).count();
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new("Melder-Liste").size(18.0).strong());
-                ui.label(RichText::new(format!("{} Melder · {} aktualisiert · {} Fehler", self.entries.len(), done, failed)).color(MUTED()));
+                let boot = self.entries.iter().filter(|e| e.boot).count();
+                let extra = if boot > 0 { format!(" · {boot} im Bootloader") } else { String::new() };
+                ui.label(RichText::new(format!("{} Melder · {} aktualisiert · {} Fehler{extra}", self.entries.len(), done, failed)).color(MUTED()));
             });
             if self.mode != UpdateMode::All && self.entries.iter().any(|e| e.status == Status::Found) {
                 ui.label(RichText::new(if self.mode == UpdateMode::Selected { "Kästchen markieren = Melder aktualisieren." } else { "„Update“ drücken = Melder einreihen; die Reihenfolge der Klicks gilt." }).color(AMBER_TEXT()));
@@ -935,6 +1058,7 @@ impl FwUpdate {
             }
             let mut add: Vec<String> = Vec::new();
             let mut remove: Vec<String> = Vec::new();
+            let mut set_kind: Vec<(String, Kind)> = Vec::new();
             if narrow {
                 // phone: one small block per detector
                 for e in &self.entries {
@@ -944,8 +1068,10 @@ impl FwUpdate {
                         ui.vertical(|ui| {
                             ui.label(RichText::new(if e.renamed.is_empty() { e.name.clone() } else { format!("{} → {}", e.name, e.renamed) }).strong());
                             ui.label(RichText::new(format!("{} · {}", e.model, e.mac)).small().color(MUTED()));
-                            ui.label(RichText::new(format!("Firmware {} → {}", niko::show_version(&e.fw_before), niko::show_version(&e.fw_after))).small().color(MUTED()));
-                            Self::status_cell(ui, e, 200.0);
+                            if !e.fw_before.is_empty() || !e.fw_after.is_empty() {
+                                ui.label(RichText::new(format!("Firmware {} → {}", niko::show_version(&e.fw_before), niko::show_version(&e.fw_after))).small().color(MUTED()));
+                            }
+                            Self::status_cell(ui, e, 200.0, &mut set_kind);
                         });
                     });
                 }
@@ -966,11 +1092,21 @@ impl FwUpdate {
                         ui.label(&e.model);
                         ui.label(niko::show_version(&e.fw_before));
                         ui.label(niko::show_version(&e.fw_after));
-                        Self::status_cell(ui, e, 220.0);
+                        Self::status_cell(ui, e, 220.0, &mut set_kind);
                         ui.label(RichText::new(&e.time).color(MUTED()));
                         ui.end_row();
                     }
                 });
+            }
+            for (m, k) in set_kind {
+                if let Some(e) = self.entries.iter_mut().find(|e| e.mac == m) {
+                    e.kind = Some(k);
+                    e.model = k.label().to_string();
+                    if matches!(e.status, Status::Failed(_)) {
+                        e.status = Status::Found;
+                    }
+                    self.dirty_list = true;
+                }
             }
             for m in add {
                 self.enqueue(&m);
@@ -989,12 +1125,37 @@ impl FwUpdate {
         }
     }
 
-    fn status_cell(ui: &mut egui::Ui, e: &Entry, w: f32) {
+    fn status_cell(ui: &mut egui::Ui, e: &Entry, w: f32, set_kind: &mut Vec<(String, Kind)>) {
         if let Status::Running(p, _) = &e.status {
             ui.add(egui::ProgressBar::new(*p).desired_width(w).text(e.status.text()).fill(AMBER_BAR()));
-        } else {
-            ui.label(RichText::new(e.status.text()).color(e.status.color()));
+            return;
         }
+        if !e.boot {
+            ui.label(RichText::new(e.status.text()).color(e.status.color()));
+            return;
+        }
+        ui.vertical(|ui| {
+            ui.label(RichText::new("⚠ Hängt im Bootloader – Update war abgebrochen").color(CORAL).strong());
+            if matches!(e.status, Status::Failed(_)) {
+                ui.label(RichText::new(e.status.text()).color(e.status.color()));
+            }
+            // the bootloader does not tell the kind: the person picks it
+            let mut k = e.kind;
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("Typ:").color(MUTED()));
+                egui::ComboBox::from_id_salt(("bootkind", &e.mac)).selected_text(k.map(|k| k.label()).unwrap_or("bitte wählen")).show_ui(ui, |ui| {
+                    for o in BOOT_KINDS {
+                        ui.selectable_value(&mut k, Some(o), o.label());
+                    }
+                });
+            });
+            if k != e.kind {
+                if let Some(k) = k {
+                    set_kind.push((e.mac.clone(), k));
+                }
+            }
+            ui.label(RichText::new(if e.kind.is_some() { "Erneut aktualisieren, dann startet der Melder wieder normal." } else { "Typ wie auf dem Melder angegeben wählen, dann aktualisieren." }).small().color(MUTED()));
+        });
     }
 
     /// First column: tick box ("Nur nach Auswahl"), Update button ("Alle
@@ -1047,6 +1208,8 @@ impl FwUpdate {
 pub const DEMO_UPDATE_S: f64 = 6.0;
 /// Version of the built-in demo firmware.
 pub const DEMO_FW_VERSION: &str = "0219";
+/// Address of the demo detector that hangs in the bootloader.
+pub const DEMO_BOOT_MAC: &str = "10:B9:F7:00:B0:07";
 
 fn split_csv(line: &str) -> Vec<String> {
     let line = line.trim_start_matches('\u{feff}');
@@ -1099,7 +1262,44 @@ mod tests {
     }
 
     fn demo_entry(mac: &str) -> Entry {
-        Entry { mac: mac.into(), name: mac.into(), model: String::new(), fw_before: "0218".into(), fw_after: String::new(), status: Status::Waiting, time: String::new(), renamed: String::new(), demo: true, kind: Some(Kind::Master230), short_id: 1, locked: false, id: None, started_at: 0.0 }
+        Entry { mac: mac.into(), name: mac.into(), model: String::new(), fw_before: "0218".into(), fw_after: String::new(), status: Status::Waiting, time: String::new(), renamed: String::new(), demo: true, kind: Some(Kind::Master230), short_id: 1, locked: false, id: None, started_at: 0.0, boot: false, address: String::new() }
+    }
+
+    #[test]
+    fn stuck_in_bootloader() {
+        let mut f = FwUpdate::new(false);
+        f.set_mode(UpdateMode::All);
+        // a real detector whose update failed ...
+        let mut e = demo_entry("10:B9:F7:00:00:01");
+        e.demo = false;
+        e.address = "10:B9:F7:00:00:01".into();
+        e.kind = Some(Kind::DaliComfort);
+        f.add(e);
+        f.queue.clear();
+        f.entries[0].status = Status::Failed("Verbindung verloren".into());
+        // ... shows up as "Niko Boot": same row, kind kept, marked
+        let mut b = demo_entry("10:b9:f7:00:00:01");
+        b.demo = false;
+        b.address = "10:b9:f7:00:00:01".into();
+        b.kind = None;
+        b.boot = true;
+        f.add(b);
+        assert_eq!(f.entries.len(), 1);
+        assert!(f.entries[0].boot);
+        assert_eq!(f.entries[0].kind, Some(Kind::DaliComfort));
+        // an unknown one in the bootloader waits for its kind instead of starting
+        let mut u = demo_entry("10:B9:F7:00:00:02");
+        u.demo = false;
+        u.address = "10:B9:F7:00:00:02".into();
+        u.kind = None;
+        u.boot = true;
+        f.add(u);
+        assert_eq!(f.entries[1].status, Status::Found);
+        assert!(f.queue_pos("10:B9:F7:00:00:02").is_none());
+        // in the bootloader the plan rewrites bootloader and application
+        let v = BundleVersions::parse("NIKOFW0219010502190602021902180218.zip").unwrap();
+        let p = crate::detble::plan(Kind::Master230, &v, "", "", "", true);
+        assert_eq!(p.iter().map(|x| x.0).collect::<Vec<_>>(), vec!["BL1", "AP1"]);
     }
 
     #[test]

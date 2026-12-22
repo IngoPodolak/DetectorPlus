@@ -222,6 +222,14 @@ One telegram sequence at a time; further ones wait in a queue (original: one-slo
 - "Alle automatisch": every found detector is queued at once. "Nur nach Auswahl" (default): found
   detectors are only listed; a ticked box queues it. "Alle manuell": an "Update" button per detector.
 - One update at a time, in queue order (= order of ticking / clicking). Choice kept in `update_modus.txt`.
+- Detectors stuck in the bootloader (asked for by the person): while searching, a "Niko Boot" advert
+  is listed too (Bluetooth address as MAC, red note "Hängt im Bootloader – Update war abgebrochen").
+  It joins the row of the same address if one is listed. The bootloader does not tell the kind, so
+  it comes from that row or from `update_typen.txt` (Bluetooth address and MAC → kind, written at
+  every real update start, last 500). Otherwise a "Typ" choice is shown and the detector cannot be
+  queued until a kind is picked (not even in "Alle automatisch"). The update then runs in boot mode
+  (`plan(in_boot = true)`: bootloader + application, + actor for DALI-2), no settings restore, no
+  renaming. Demo: one "Niko Boot" demo detector (10:B9:F7:00:B0:07, 230 V Master) is found first.
 
 ## Views and back
 - Smartphone layout below 700 px window width or below 520 px height (phone turned sideways); checked

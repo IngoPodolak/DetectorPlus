@@ -1,3 +1,8 @@
+**Neu in 1.1.2**
+- Firmware-Update: Melder, deren Update abgebrochen ist und die noch im Bootloader hängen
+  („Niko Boot“), erscheinen bei der Suche in der Liste – rot markiert – und lassen sich erneut
+  aktualisieren. Ist der Melder-Typ nicht bekannt, wird er in der Zeile ausgewählt.
+
 **Neu in 1.1.1**
 - Bluetooth: Beim Verbinden wird die Gerätesuche angehalten, eine hängende Verbindung wird
   neu aufgebaut (gegen das Hängen bei „Einstellungen lesen…“ / „keine Antwort“ auf Android).
