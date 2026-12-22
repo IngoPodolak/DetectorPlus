@@ -1,0 +1,94 @@
+# Builds Detector+ for Windows, macOS (Apple Silicon + Intel) and Linux.
+# Every push/PR: build + tests. A tag "v*" (e.g. v1.0.0): GitHub release with the downloads.
+name: Detector+
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            asset: Detector+-windows-x64.zip
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            asset: Detector+-macos-apple-silicon.zip
+          - os: macos-13
+            target: x86_64-apple-darwin
+            asset: Detector+-macos-intel.zip
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            asset: Detector+-linux-x64.tar.gz
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - name: Linux libraries (Bluetooth, file dialogs, window)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libdbus-1-dev libgtk-3-dev libxkbcommon-dev libgl1-mesa-dev
+      - name: Tests
+        run: cargo test --release --target ${{ matrix.target }}
+      - name: Build
+        run: cargo build --release --target ${{ matrix.target }}
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/${{ matrix.target }}/release/detector_tool.exe "dist/Detector+.exe"
+          Copy-Item README.md dist/
+          Compress-Archive -Path dist/* -DestinationPath "${{ matrix.asset }}"
+      - name: Package (macOS app)
+        if: runner.os == 'macOS'
+        run: |
+          APP="dist/Detector+.app/Contents"
+          mkdir -p "$APP/MacOS"
+          cp target/${{ matrix.target }}/release/detector_tool "$APP/MacOS/Detector+"
+          cat > "$APP/Info.plist" <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleName</key><string>Detector+</string>
+            <key>CFBundleExecutable</key><string>Detector+</string>
+            <key>CFBundleIdentifier</key><string>app.detectorplus</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>0.1.0</string>
+            <key>NSBluetoothAlwaysUsageDescription</key><string>Detector+ verbindet sich per Bluetooth mit Meldern und dem IR-Adapter.</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict></plist>
+          EOF
+          cp README.md dist/
+          (cd dist && zip -r "../${{ matrix.asset }}" .)
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p dist
+          cp target/${{ matrix.target }}/release/detector_tool "dist/detector-plus"
+          cp README.md dist/
+          tar -czf "${{ matrix.asset }}" -C dist .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Detector+ ${{ github.ref_name }}
+          files: ${{ matrix.asset }}
