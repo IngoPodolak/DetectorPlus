@@ -478,6 +478,66 @@ pub fn tool_pic(key: &str) -> Pic {
 
 /// A light running around a rounded frame: the comet tail of the selected
 /// detector card (the original turns a frame around the chosen detector).
+/// The Detector+ app icon (dark rounded square, amber detector dome with two
+/// detection waves and a white plus), drawn at `size`×`size` pixels. Used for
+/// the window and the installer packages.
+pub fn app_icon(size: u32) -> image::RgbaImage {
+    let s = 256.0 / size as f32;
+    let amber = [0xff, 0xc7, 0x3c];
+    let seg = |px: f32, py: f32, a: (f32, f32), b: (f32, f32)| {
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let t = (((px - a.0) * dx + (py - a.1) * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
+        ((px - a.0 - t * dx).powi(2) + (py - a.1 - t * dy).powi(2)).sqrt()
+    };
+    // which layers cover one sample point (in 256-units)
+    let layers = |x: f32, y: f32| -> [bool; 5] {
+        // rounded square
+        let (qx, qy) = ((x - 128.0).abs() - 72.0, (y - 128.0).abs() - 72.0);
+        let out = (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt() + qx.max(qy).min(0.0);
+        let bg = out <= 56.0 && (0.0..256.0).contains(&x) && (0.0..256.0).contains(&y);
+        let (cx, cy) = (x - 128.0, y - 92.0);
+        let d = (cx * cx + cy * cy).sqrt();
+        let dome = cy >= 0.0 && d <= 66.0;
+        let ang = cy.atan2(cx).to_degrees();
+        let arc = |r: f32| {
+            let end = |a: f32| (128.0 + r * a.to_radians().cos(), 92.0 + r * a.to_radians().sin());
+            ((30.0..=150.0).contains(&ang) && (d - r).abs() <= 6.0) || {
+                let (e1, e2) = (end(30.0), end(150.0));
+                ((x - e1.0).powi(2) + (y - e1.1).powi(2)).sqrt() <= 6.0 || ((x - e2.0).powi(2) + (y - e2.1).powi(2)).sqrt() <= 6.0
+            }
+        };
+        let plus = seg(x, y, (210.0, 26.0), (210.0, 62.0)) <= 5.0 || seg(x, y, (192.0, 44.0), (228.0, 44.0)) <= 5.0;
+        [bg, dome, arc(90.0), arc(114.0), plus]
+    };
+    let colors: [([u8; 3], f32); 5] = [([0x1a, 0x1a, 0x1a], 1.0), (amber, 1.0), (amber, 1.0), (amber, 0.55), ([0xff, 0xff, 0xff], 1.0)];
+    let n = 4;
+    image::RgbaImage::from_fn(size, size, |px, py| {
+        let mut cov = [0.0f32; 5];
+        for i in 0..n {
+            for j in 0..n {
+                let x = (px as f32 + (i as f32 + 0.5) / n as f32) * s;
+                let y = (py as f32 + (j as f32 + 0.5) / n as f32) * s;
+                for (k, on) in layers(x, y).iter().enumerate() {
+                    if *on {
+                        cov[k] += 1.0 / (n * n) as f32;
+                    }
+                }
+            }
+        }
+        // paint the layers over each other ("over" blending)
+        let (mut r, mut g, mut b, mut a) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+        for (k, (c, op)) in colors.iter().enumerate() {
+            let al = cov[k] * op;
+            r = c[0] as f32 * al + r * (1.0 - al);
+            g = c[1] as f32 * al + g * (1.0 - al);
+            b = c[2] as f32 * al + b * (1.0 - al);
+            a = al + a * (1.0 - al);
+        }
+        let un = |v: f32| if a > 0.0 { (v / a).round().clamp(0.0, 255.0) as u8 } else { 0 };
+        image::Rgba([un(r), un(g), un(b), (a * 255.0).round() as u8])
+    })
+}
+
 pub fn running_frame(p: &egui::Painter, r: Rect, radius: f32, phase: f32, col: Color32) {
     // points along the rounded rectangle, evenly spaced
     let rr = radius.min(r.width() / 2.0).min(r.height() / 2.0);

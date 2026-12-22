@@ -1,5 +1,6 @@
-# Builds Detector+ for Windows, macOS (Apple Silicon + Intel) and Linux.
-# Every push/PR: build + tests. A tag "v*" (e.g. v1.0.0): GitHub release with the downloads.
+# Builds Detector+ for Windows, macOS (Apple Silicon + Intel), Linux (.tar.gz, .deb, Flatpak)
+# and Android (.apk). Every push/PR: build + tests. A tag "v*" (e.g. v1.0.0): GitHub release
+# with all downloads.
 name: Detector+
 
 on:
@@ -13,23 +14,23 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  desktop:
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-            asset: Detector+-windows-x64.zip
+            test: true
           - os: macos-latest
             target: aarch64-apple-darwin
-            asset: Detector+-macos-apple-silicon.zip
-          - os: macos-13
+            test: true
+          - os: macos-latest
             target: x86_64-apple-darwin
-            asset: Detector+-macos-intel.zip
+            test: false
           - os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
-            asset: Detector+-linux-x64.tar.gz
+            test: true
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -37,28 +38,38 @@ jobs:
         with:
           targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
       - name: Linux libraries (Bluetooth, file dialogs, window)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y pkg-config libdbus-1-dev libgtk-3-dev libxkbcommon-dev libgl1-mesa-dev
       - name: Tests
-        run: cargo test --release --target ${{ matrix.target }}
+        if: matrix.test
+        shell: bash
+        run: |
+          set +e
+          cargo test --release --target ${{ matrix.target }} 2>&1 | tee test.log
+          status=${PIPESTATUS[0]}
+          grep -E "panicked at|^---- |assertion|left:|right:" test.log | head -40 | sed 's/^/::error::/'
+          exit $status
       - name: Build
         run: cargo build --release --target ${{ matrix.target }}
       - name: Package (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force dist | Out-Null
+          New-Item -ItemType Directory -Force dist, out | Out-Null
           Copy-Item target/${{ matrix.target }}/release/detector_tool.exe "dist/Detector+.exe"
           Copy-Item README.md dist/
-          Compress-Archive -Path dist/* -DestinationPath "${{ matrix.asset }}"
+          Compress-Archive -Path dist/* -DestinationPath out/DetectorPlus-windows-x64.zip
       - name: Package (macOS app)
         if: runner.os == 'macOS'
         run: |
+          ASSET=DetectorPlus-macos-$([ "${{ matrix.target }}" = "aarch64-apple-darwin" ] && echo apple-silicon || echo intel).zip
           APP="dist/Detector+.app/Contents"
-          mkdir -p "$APP/MacOS"
+          mkdir -p "$APP/MacOS" "$APP/Resources" out
           cp target/${{ matrix.target }}/release/detector_tool "$APP/MacOS/Detector+"
           cat > "$APP/Info.plist" <<'EOF'
           <?xml version="1.0" encoding="UTF-8"?>
@@ -66,29 +77,100 @@ jobs:
           <plist version="1.0"><dict>
             <key>CFBundleName</key><string>Detector+</string>
             <key>CFBundleExecutable</key><string>Detector+</string>
-            <key>CFBundleIdentifier</key><string>app.detectorplus</string>
+            <key>CFBundleIdentifier</key><string>io.github.ingopodolak.DetectorPlus</string>
             <key>CFBundlePackageType</key><string>APPL</string>
-            <key>CFBundleShortVersionString</key><string>0.1.0</string>
+            <key>CFBundleShortVersionString</key><string>1.0.0</string>
             <key>NSBluetoothAlwaysUsageDescription</key><string>Detector+ verbindet sich per Bluetooth mit Meldern und dem IR-Adapter.</string>
             <key>NSHighResolutionCapable</key><true/>
           </dict></plist>
           EOF
           cp README.md dist/
-          (cd dist && zip -r "../${{ matrix.asset }}" .)
-      - name: Package (Linux)
+          (cd dist && zip -r "../out/$ASSET" .)
+      - name: Package (Linux .tar.gz and .deb)
         if: runner.os == 'Linux'
         run: |
-          mkdir -p dist
+          mkdir -p dist out
           cp target/${{ matrix.target }}/release/detector_tool "dist/detector-plus"
           cp README.md dist/
-          tar -czf "${{ matrix.asset }}" -C dist .
+          tar -czf out/DetectorPlus-linux-x64.tar.gz -C dist .
+          cargo install cargo-deb --locked
+          cargo deb --no-build --target ${{ matrix.target }} --output out/DetectorPlus-linux-x64.deb
+          mkdir -p flatpak-in
+          cp target/${{ matrix.target }}/release/detector_tool flatpak-in/
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.asset }}
-          path: ${{ matrix.asset }}
-      - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+          name: out-${{ matrix.target }}
+          path: out/*
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: linux-binary
+          path: flatpak-in/detector_tool
+
+  flatpak:
+    needs: desktop
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-47
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-binary
+          path: packaging
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          bundle: DetectorPlus-linux-x64.flatpak
+          manifest-path: packaging/io.github.ingopodolak.DetectorPlus.yml
+          cache-key: flatpak-builder-${{ github.sha }}
+          upload-artifact: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: out-flatpak
+          path: DetectorPlus-linux-x64.flatpak
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: android -> target
+      - name: cargo-apk
+        run: cargo install cargo-apk --locked
+      - name: Signing key
+        working-directory: android
+        run: keytool -genkeypair -keystore release.keystore -alias detectorplus -keyalg RSA -keysize 2048 -validity 10000 -storepass detectorplus -keypass detectorplus -dname "CN=Detector+"
+      - name: Build APK
+        working-directory: android
+        run: |
+          export ANDROID_NDK_ROOT="$ANDROID_NDK_LATEST_HOME"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          cargo apk build --release
+          mkdir -p ../out
+          cp target/release/apk/DetectorPlus.apk ../out/DetectorPlus-android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: out-android
+          path: out/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [desktop, flatpak, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: out-*
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
         with:
           name: Detector+ ${{ github.ref_name }}
-          files: ${{ matrix.asset }}
+          body_path: packaging/release-notes.md
+          files: dist/*

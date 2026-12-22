@@ -12,9 +12,15 @@ use eframe::egui::{self, Color32, RichText, vec2};
 use std::path::PathBuf;
 use std::sync::Arc;
 
+/// The app's own folder on Android (set once at start).
+pub static APP_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
 pub fn data_dir() -> PathBuf {
     // Windows: %APPDATA%; Linux: $XDG_DATA_HOME or ~/.local/share; macOS:
-    // ~/Library/Application Support (Android/iOS builds set their own folder).
+    // ~/Library/Application Support; Android: the app's internal folder.
+    if let Some(d) = APP_DIR.get() {
+        return d.join("detector_tool");
+    }
     let env = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
     let base = if cfg!(windows) {
         env("APPDATA")
@@ -750,7 +756,7 @@ impl FwUpdate {
                     ui.spinner();
                 }
                 if ui.button("Paket hinzufügen…").clicked() {
-                    if let Some(p) = rfd::FileDialog::new().add_filter("Firmware-Paket", &["zip"]).pick_file() {
+                    if let Some(p) = crate::files::pick(None, "Firmware-Paket", &["zip"]) {
                         self.import(&p);
                     }
                 }
@@ -900,7 +906,7 @@ impl FwUpdate {
                         self.dirty_list = true;
                     }
                     if ui.button("Exportieren (CSV)…").clicked() {
-                        if let Some(p) = rfd::FileDialog::new().set_file_name("melder-firmware.csv").add_filter("CSV", &["csv"]).save_file() {
+                        if let Some(p) = crate::files::save("melder-firmware.csv", "CSV", &["csv"]) {
                             self.msg = Some(match std::fs::write(&p, self.csv()) {
                                 Ok(()) => (format!("Liste exportiert: {}", p.display()), true),
                                 Err(e) => (format!("Export fehlgeschlagen: {e}"), false),

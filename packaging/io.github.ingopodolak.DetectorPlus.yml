@@ -1,0 +1,32 @@
+# Flatpak package of Detector+. The program is built beforehand (cargo build
+# --release) and copied next to this file as "detector_tool".
+app-id: io.github.ingopodolak.DetectorPlus
+runtime: org.gnome.Platform
+runtime-version: '47'
+sdk: org.gnome.Sdk
+command: detector-plus
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # Bluetooth through BlueZ
+  - --system-talk-name=org.bluez
+  - --allow=bluetooth
+  # firmware packages, manuals and exported files
+  - --filesystem=home
+modules:
+  - name: detector-plus
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 detector_tool /app/bin/detector-plus
+      - install -Dm644 io.github.ingopodolak.DetectorPlus.desktop /app/share/applications/io.github.ingopodolak.DetectorPlus.desktop
+      - install -Dm644 io.github.ingopodolak.DetectorPlus.svg /app/share/icons/hicolor/scalable/apps/io.github.ingopodolak.DetectorPlus.svg
+    sources:
+      - type: file
+        path: detector_tool
+      - type: file
+        path: io.github.ingopodolak.DetectorPlus.desktop
+      - type: file
+        path: io.github.ingopodolak.DetectorPlus.svg

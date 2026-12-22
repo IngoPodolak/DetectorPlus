@@ -1,0 +1,43 @@
+# Android app (APK) around Detector+. Build: `cargo apk build --release` in this folder.
+[package]
+name = "detector_plus_android"
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+detector_tool = { path = "..", default-features = false }
+eframe = { version = "0.31", default-features = false, features = ["glow", "android-native-activity"] }
+
+[package.metadata.android]
+package = "io.github.ingopodolak.detectorplus"
+apk_name = "DetectorPlus"
+build_targets = ["aarch64-linux-android"]
+resources = "res"
+
+[package.metadata.android.sdk]
+min_sdk_version = 26
+target_sdk_version = 34
+
+[package.metadata.android.application]
+label = "Detector+"
+icon = "@mipmap/ic_launcher"
+theme = "@android:style/Theme.Black.NoTitleBar"
+
+[package.metadata.android.application.activity]
+config_changes = "orientation|screenSize|screenLayout|keyboardHidden|keyboard|uiMode|density"
+orientation = "unspecified"
+
+[[package.metadata.android.uses_permission]]
+name = "android.permission.INTERNET"
+
+[package.metadata.android.signing.release]
+path = "release.keystore"
+keystore_password = "detectorplus"
+
+[profile.release]
+opt-level = 3
+strip = true

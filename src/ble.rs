@@ -396,6 +396,10 @@ async fn run_sequence(
 }
 
 async fn open_adapter() -> Result<(Adapter, String), String> {
+    // The Android build does not include the Java part Bluetooth needs there yet.
+    if cfg!(target_os = "android") {
+        return Err("Bluetooth ist in der Android-Version noch nicht verfügbar. Der Demo-Modus funktioniert.".into());
+    }
     let manager = Manager::new().await.map_err(|e| format!("Bluetooth nicht verfügbar: {e}"))?;
     let adapters = manager.adapters().await.map_err(|e| format!("Bluetooth nicht verfügbar: {e}"))?;
     let a = adapters.into_iter().next().ok_or_else(|| "Kein Bluetooth-Adapter in diesem PC gefunden.".to_string())?;

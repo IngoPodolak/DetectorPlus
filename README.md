@@ -17,11 +17,14 @@ Fertige Programme stehen unter **Releases**:
 
 | System | Datei |
 |---|---|
-| Windows 10/11 (64 Bit) | `Detector+-windows-x64.zip` → `Detector+.exe` starten |
-| macOS (Apple Silicon / Intel) | `Detector+-macos-…zip` → `Detector+.app` (beim ersten Start Rechtsklick → Öffnen) |
-| Linux (x64) | `Detector+-linux-x64.tar.gz` → `./detector-plus` (BlueZ nötig) |
+| Windows 10/11 (64 Bit) | `DetectorPlus-windows-x64.zip` → `Detector+.exe` starten |
+| macOS (Apple Silicon / Intel) | `DetectorPlus-macos-…zip` → `Detector+.app` (beim ersten Start Rechtsklick → Öffnen) |
+| Linux Debian/Ubuntu | `DetectorPlus-linux-x64.deb` installieren |
+| Linux Flatpak | `DetectorPlus-linux-x64.flatpak` → `flatpak install --user …` |
+| Linux (x64, ohne Installation) | `DetectorPlus-linux-x64.tar.gz` → `./detector-plus` (BlueZ nötig) |
+| Android 8+ (64 Bit) | `DetectorPlus-android.apk` (noch ohne Bluetooth) |
 
-Android und iOS sind geplant, aber noch nicht enthalten.
+iOS ist geplant, aber noch nicht enthalten.
 
 ## Selbst bauen
 
@@ -30,7 +33,8 @@ cargo build --release
 ```
 
 Linux braucht dazu `libdbus-1-dev`, `libgtk-3-dev`, `pkg-config`.
-Eine neue Version entsteht, wenn ein Tag `v…` (z. B. `v0.1.0`) gepusht wird.
+Android: im Ordner `android/` mit `cargo apk build --release` (Android-SDK und -NDK nötig).
+Eine neue Version entsteht, wenn ein Tag `v…` (z. B. `v1.0.0`) gepusht wird.
 
 ## Hinweis
 

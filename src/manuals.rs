@@ -536,7 +536,7 @@ impl Manuals {
             self.fetch(&ctx, &s, false);
         }
         if let Some(s) = assign {
-            if let Some(src) = rfd::FileDialog::new().add_filter("PDF", &["pdf"]).set_title(format!("Handbuch für {s}")).pick_file() {
+            if let Some(src) = crate::files::pick(Some(&format!("Handbuch für {s}")), "PDF", &["pdf"]) {
                 let r = std::fs::create_dir_all(dir(&self.lang)).and_then(|_| std::fs::copy(&src, file(&s, &self.lang)));
                 match r {
                     Ok(_) => {

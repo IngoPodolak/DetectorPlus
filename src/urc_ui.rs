@@ -881,7 +881,7 @@ impl UrcPanel {
         if export {
             let name = if self.cfg_name.trim().is_empty() { "Konfiguration".to_string() } else { self.cfg_name.trim().to_string() };
             let v = self.to_json(&name);
-            if let Some(path) = rfd::FileDialog::new().set_file_name("profile.brg").add_filter("Melder-Konfiguration", &["brg"]).save_file() {
+            if let Some(path) = crate::files::save("profile.brg", "Melder-Konfiguration", &["brg"]) {
                 match std::fs::write(&path, serde_json::to_string_pretty(&v).unwrap_or_default()) {
                     Ok(()) => self.msg = Some((format!("Exportiert: {}", path.display()), true)),
                     Err(e) => self.msg = Some((format!("Export fehlgeschlagen: {e}"), false)),
@@ -889,7 +889,7 @@ impl UrcPanel {
             }
         }
         if import {
-            if let Some(path) = rfd::FileDialog::new().add_filter("Melder-Konfiguration", &["brg", "json"]).pick_file() {
+            if let Some(path) = crate::files::pick(None, "Melder-Konfiguration", &["brg", "json"]) {
                 match std::fs::read_to_string(&path).ok().and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok()) {
                     Some(v) if v["ProductType"].as_u64().is_some_and(|t| PRODUCTS.iter().any(|p| p.ty as u64 == t)) => {
                         let t = v["ProductType"].as_u64().unwrap_or(0) as u8;
