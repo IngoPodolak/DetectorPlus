@@ -317,6 +317,10 @@ pub struct FwUpdate {
     save_list: bool,
     /// update log: steps, repeats and errors of the real updates
     pub log: Vec<String>,
+    /// the app ran into an internal error last time (note at the top)
+    pub crash_note: bool,
+    /// time of the last "Kopieren" (for the short confirmation)
+    copied_at: f64,
 }
 
 fn log_file() -> PathBuf {
@@ -345,6 +349,8 @@ impl FwUpdate {
             dirty_list: false,
             save_list: persist,
             log: Vec::new(),
+            crash_note: false,
+            copied_at: -100.0,
         };
         if persist {
             s.reload();
@@ -352,6 +358,14 @@ impl FwUpdate {
             if let Ok(t) = std::fs::read_to_string(log_file()) {
                 let lines: Vec<&str> = t.lines().collect();
                 s.log = lines[lines.len().saturating_sub(300)..].iter().map(|l| l.to_string()).collect();
+            }
+            // an internal error last time: into the log, and say so once
+            let crashed = crate::crash::take();
+            if !crashed.is_empty() {
+                for l in &crashed {
+                    s.log_line(&format!("Interner Fehler beim letzten Mal: {l}"));
+                }
+                s.crash_note = true;
             }
             if let Some(m) = std::fs::read_to_string(mode_file()).ok().and_then(|t| UpdateMode::from_key(&t)) {
                 s.mode = m;
@@ -884,6 +898,24 @@ impl FwUpdate {
         ui.add_space(4.0);
         ui.label(RichText::new("Firmware einmal online laden und danach ohne Internet auf beliebig viele Melder übertragen.").size(if compact(ui) { 15.0 } else { 18.0 }));
         ui.add_space(12.0);
+        if self.crash_note {
+            egui::Frame::new().fill(CORAL.gamma_multiply(0.12)).stroke(egui::Stroke::new(1.0_f32, CORAL)).corner_radius(12.0).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(RichText::new("Detector+ wurde beim letzten Mal durch einen internen Fehler unterbrochen.").strong().color(CORAL));
+                ui.label("Was passiert ist, steht im Update-Protokoll unter der Melder-Liste – bitte mit „Kopieren“ weitergeben.");
+                ui.horizontal_wrapped(|ui| {
+                    if ui.button("Protokoll kopieren").clicked() {
+                        crate::clip::copy(ui.ctx(), self.log.join("\n"));
+                        self.copied_at = ui.input(|i| i.time);
+                    }
+                    self.copied_mark(ui);
+                    if ui.button("Ausblenden").clicked() {
+                        self.crash_note = false;
+                    }
+                });
+            });
+            ui.add_space(10.0);
+        }
         if ui.available_width() >= 1100.0 {
             // tablet landscape: settings on the left, the detector list on the right
             let lw = (ui.available_width() * 0.44).max(480.0);
@@ -1108,6 +1140,7 @@ impl FwUpdate {
             ui.add_space(4.0);
             if self.entries.is_empty() {
                 ui.label(RichText::new("Noch keine Melder in der Liste.").color(MUTED()));
+                self.log_ui(ui);
                 return;
             }
             let mut add: Vec<String> = Vec::new();
@@ -1173,6 +1206,15 @@ impl FwUpdate {
         });
     }
 
+    /// "✔ Kopiert" for a few seconds after copying.
+    fn copied_mark(&self, ui: &mut egui::Ui) {
+        let since = ui.input(|i| i.time) - self.copied_at;
+        if (0.0..3.0).contains(&since) {
+            ui.label(RichText::new("✔ Kopiert").color(GREEN).strong());
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
+        }
+    }
+
     /// "Update-Protokoll": the last steps, repeats and errors, to copy and
     /// send along when an update breaks off.
     fn log_ui(&mut self, ui: &mut egui::Ui) {
@@ -1180,12 +1222,13 @@ impl FwUpdate {
             return;
         }
         ui.add_space(6.0);
-        egui::CollapsingHeader::new(RichText::new(format!("Update-Protokoll ({} Einträge)", self.log.len())).strong()).id_salt("fw_log").show(ui, |ui| {
+        egui::CollapsingHeader::new(RichText::new(format!("Update-Protokoll ({} Einträge)", self.log.len())).strong()).id_salt("fw_log").default_open(self.crash_note).show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
                 if ui.button("Kopieren").clicked() {
-                    ui.ctx().copy_text(self.log.join("\n"));
-                    self.msg = Some(("Protokoll in die Zwischenablage kopiert.".into(), true));
+                    crate::clip::copy(ui.ctx(), self.log.join("\n"));
+                    self.copied_at = ui.input(|i| i.time);
                 }
+                self.copied_mark(ui);
                 if !cfg!(target_os = "android") && self.save_list && ui.button("Datei öffnen").clicked() {
                     crate::cloud::open_url(&log_file().to_string_lossy());
                 }

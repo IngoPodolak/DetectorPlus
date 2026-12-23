@@ -241,11 +241,23 @@ impl Ble {
                                         let etx = etx2.clone();
                                         let rp = repaint2.clone();
                                         tokio::spawn(async move {
-                                            crate::detble::run_update(c, job, move |e| {
+                                            use futures::FutureExt;
+                                            let mac = job.mac.clone();
+                                            let etx2 = etx.clone();
+                                            let rp2 = rp.clone();
+                                            let run = crate::detble::run_update(c, job, move |e| {
                                                 let _ = etx.send(Event::Fw(e));
                                                 rp.request_repaint();
-                                            })
-                                            .await
+                                            });
+                                            // an unexpected error inside the update ends only this
+                                            // update (reported in the list), not the app
+                                            if let Err(p) = std::panic::AssertUnwindSafe(run).catch_unwind().await {
+                                                let why = p.downcast_ref::<String>().cloned().or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default();
+                                                let msg = format!("Interner Fehler im Update: {why}");
+                                                let _ = etx2.send(Event::Fw(crate::detble::FwEvent::Log { mac: mac.clone(), line: msg.clone() }));
+                                                let _ = etx2.send(Event::Fw(crate::detble::FwEvent::Done { mac, ok: false, msg, app_after: String::new(), renamed: None }));
+                                                rp2.request_repaint();
+                                            }
                                         });
                                     }
                                     Cmd::StartScan => match central.start_scan(ScanFilter::default()).await {

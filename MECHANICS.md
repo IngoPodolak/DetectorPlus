@@ -92,6 +92,14 @@ Sources: Niko.Services `FirmwareService`, `ToolsMaintenanceFirmwareViewModel`, `
 - Update log: every start, plan (versions → steps), phase, repeat, error and result goes to
   `update_protokoll.txt` (restarted above 1 MB) and under the list as "Update-Protokoll" with
   "Kopieren", "Datei öffnen", "Leeren" (last 300 lines).
+- Crash protection (rebuild choice after a reported crash during an update): every Bluetooth step has a
+  time limit (find services 15 s, notifications 10 s, disconnect 5 s); the update task catches internal
+  errors and ends that detector as "Interner Fehler im Update: …" instead of closing the app; Android
+  Bluetooth answers that throw inside Java are dropped instead of ending the app. If the app still stops,
+  Rust and Java both write the reason to `absturz.txt`; at the next start it goes into the update log and
+  a red note offers "Protokoll kopieren".
+- "Kopieren" on Android goes through the Android clipboard (`MainActivity.copyText`), because the
+  drawing library has no clipboard there; a green "✔ Kopiert" shows for 3 s.
 - Actor phase: JumpToBoot(2), wait 3 s, BootState must be 1; packets ≤ 72 bytes inside telegram 20/21, no key; no answer to Exit (0x3B) is fine.
 - Cypress frame: `01 cmd len(LE) payload checksum(LE) 17`; commands 0x38 enter, 0x32 flash size, 0x37 send data, 0x39 program row, 0x3A verify row, 0x31 verify checksum, 0x3B exit; v1 files 0x49/0x4C/0x4D.
 - The original updates one detector at a time; the automatic list mode does the same (one after another), writes MAC, name, type, firmware before/after, status and time to `update_liste.csv`.

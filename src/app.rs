@@ -158,6 +158,13 @@ impl DetectorApp {
                 fw.start_demo(crate::fwupdate::UpdateMode::Selected);
                 Page::Firmware
             }
+            // note about an internal error last time (screenshot check)
+            Some("firmware-absturz") => {
+                fw.crash_note = true;
+                fw.log_line("10:B9:F7:30:00:11 353-600021: Update gestartet (230 V Master, Demo)");
+                fw.log_line("Interner Fehler beim letzten Mal: Beispiel");
+                Page::Firmware
+            }
             Some("firmware-manuell") => {
                 fw.start_demo(crate::fwupdate::UpdateMode::Manual);
                 Page::Firmware
@@ -648,7 +655,7 @@ impl DetectorApp {
                     crate::cloud::open_url(&crate::help::tel_link(phone));
                 }
                 if crate::widgets::grey_button(ui, "Nummer kopieren") {
-                    ui.ctx().copy_text(phone.to_string());
+                    crate::clip::copy(ui.ctx(), phone.to_string());
                 }
             });
         });

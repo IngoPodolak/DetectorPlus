@@ -1,3 +1,10 @@
+**Neu in 1.1.6**
+- Absturzschutz beim Firmware-Update: hängende Bluetooth-Schritte haben jetzt ein Zeitlimit, und ein
+  interner Fehler beendet nur das Update dieses Melders statt der ganzen App. Stürzt die App trotzdem
+  ab, steht der Grund beim nächsten Start im Update-Protokoll.
+- **Android:** „Kopieren“ funktioniert jetzt (Update-Protokoll, Telefonnummer) – mit Bestätigung
+  „✔ Kopiert“.
+
 **Neu in 1.1.5**
 - Firmware-Update robuster: verspätete Antworten des Melders bringen die Übertragung nicht mehr
   durcheinander, Schreibfehler werden wiederholt, und bricht eine Übertragung ab, verbindet die App

@@ -1,6 +1,6 @@
 [package]
 name = "detector_tool"
-version = "1.1.5"
+version = "1.1.6"
 edition = "2024"
 description = "Detector+: Bluetooth- und Infrarot-Melder einstellen"
 repository = "https://github.com/IngoPodolak/DetectorPlus"
@@ -42,7 +42,7 @@ copyright = "2026 IngoPodolak"
 section = "utils"
 priority = "optional"
 depends = "$auto, bluez"
-extended-description = "Präsenz- und Bewegungsmelder per Bluetooth und über einen BLE-IR-Adapter einstellen, Firmware aktualisieren, Handbücher offline lesen."
+extended-description = "PrÃ¤senz- und Bewegungsmelder per Bluetooth und Ã¼ber einen BLE-IR-Adapter einstellen, Firmware aktualisieren, HandbÃ¼cher offline lesen."
 assets = [
     ["target/release/detector_tool", "usr/bin/detector-plus", "755"],
     ["packaging/io.github.ingopodolak.DetectorPlus.desktop", "usr/share/applications/", "644"],

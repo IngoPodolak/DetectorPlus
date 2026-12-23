@@ -137,18 +137,25 @@ pub async fn open(central: &Adapter, id: &PeripheralId) -> Result<Session, Strin
     if !ok {
         return Err(format!("Verbinden fehlgeschlagen: {last}"));
     }
-    p.discover_services().await.map_err(|e| e.to_string())?;
+    // with time limits: a step the system never answers must not hang the update
+    tokio::time::timeout(Duration::from_secs(15), p.discover_services())
+        .await
+        .map_err(|_| "Dienste des Melders nicht gefunden (Zeitüberschreitung)".to_string())?
+        .map_err(|e| e.to_string())?;
     let chars: Vec<Characteristic> = p.characteristics().into_iter().collect();
     let app: Vec<&Characteristic> = chars.iter().filter(|c| c.service_uuid == crate::protocol::DETECTOR_SERVICE).collect();
     let (set, boot) = if !app.is_empty() { (app, false) } else { (chars.iter().filter(|c| c.service_uuid == BOOT_SERVICE).collect(), true) };
     if set.is_empty() {
-        let _ = p.disconnect().await;
+        let _ = tokio::time::timeout(Duration::from_secs(5), p.disconnect()).await;
         return Err("Das Gerät hat keinen Melder-Dienst.".into());
     }
     let w = set.iter().find(|c| c.properties.intersects(CharPropFlags::WRITE | CharPropFlags::WRITE_WITHOUT_RESPONSE)).map(|c| (*c).clone()).ok_or("Kein Schreibkanal am Melder.")?;
     let n = set.iter().find(|c| c.properties.intersects(CharPropFlags::NOTIFY | CharPropFlags::INDICATE)).map(|c| (*c).clone()).ok_or("Kein Antwortkanal am Melder.")?;
     let notes = p.notifications().await.map_err(|e| e.to_string())?;
-    p.subscribe(&n).await.map_err(|e| e.to_string())?;
+    tokio::time::timeout(Duration::from_secs(10), p.subscribe(&n))
+        .await
+        .map_err(|_| "Antwortkanal des Melders nicht bereit (Zeitüberschreitung)".to_string())?
+        .map_err(|e| e.to_string())?;
     Ok(Session { p, w, notes, boot, pending: Vec::new() })
 }
 
@@ -258,7 +265,7 @@ impl Session {
     }
 
     pub async fn close(&mut self) {
-        let _ = self.p.disconnect().await;
+        let _ = tokio::time::timeout(Duration::from_secs(5), self.p.disconnect()).await;
     }
 }
 

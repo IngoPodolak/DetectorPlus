@@ -2,6 +2,9 @@ package io.github.ingopodolak.detectorplus;
 
 import android.Manifest;
 import android.app.NativeActivity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
@@ -84,9 +87,60 @@ public class MainActivity extends NativeActivity {
         });
     }
 
+    /** "Kopieren" in the app: put the text on the Android clipboard. */
+    public static void copyText(String text) {
+        final MainActivity a = current;
+        if (a == null || text == null) {
+            return;
+        }
+        a.runOnUiThread(() -> {
+            try {
+                ClipboardManager cm = (ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) {
+                    cm.setPrimaryClip(ClipData.newPlainText("Detector+", text));
+                }
+            } catch (Throwable ignored) {
+                // nothing copied, the app keeps running
+            }
+        });
+    }
+
+    /**
+     * A Java error that would end the app is noted in files/detector_tool/absturz.txt
+     * (shown in the update log at the next start), then handled as before.
+     */
+    private void noteCrashes() {
+        final Thread.UncaughtExceptionHandler before = Thread.getDefaultUncaughtExceptionHandler();
+        final File dir = new File(getFilesDir(), "detector_tool");
+        Thread.setDefaultUncaughtExceptionHandler((thread, ex) -> {
+            try {
+                dir.mkdirs();
+                java.io.StringWriter sw = new java.io.StringWriter();
+                ex.printStackTrace(new java.io.PrintWriter(sw));
+                String[] lines = sw.toString().split("\n");
+                StringBuilder sb = new StringBuilder();
+                sb.append(new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", java.util.Locale.GERMANY).format(new java.util.Date()));
+                sb.append(" Java-Fehler im Ablauf „").append(thread.getName()).append("“:");
+                for (int k = 0; k < Math.min(lines.length, 6); k++) {
+                    sb.append(' ').append(lines[k].trim());
+                }
+                sb.append('\n');
+                try (java.io.FileWriter w = new java.io.FileWriter(new File(dir, "absturz.txt"), true)) {
+                    w.write(sb.toString());
+                }
+            } catch (Throwable ignored) {
+                // noting must never hide the original error
+            }
+            if (before != null) {
+                before.uncaughtException(thread, ex);
+            }
+        });
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         current = this;
+        noteCrashes();
         nativeInit();
         super.onCreate(savedInstanceState);
         askPermissions();

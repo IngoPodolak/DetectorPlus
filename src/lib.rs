@@ -7,6 +7,8 @@ mod appupdate;
 mod awake;
 mod ble;
 mod bootloader;
+mod clip;
+mod crash;
 mod catalog;
 mod niko;
 mod cloud;
@@ -106,6 +108,9 @@ pub fn run_desktop() -> eframe::Result<()> {
         return Ok(());
     }
 
+    if screenshot.is_none() {
+        crash::install();
+    }
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Detector+")
         .with_app_id("io.github.ingopodolak.DetectorPlus")
@@ -149,6 +154,7 @@ pub fn run_android(android: winit::platform::android::activity::AndroidApp) -> e
     if let Some(dir) = android.internal_data_path() {
         let _ = fwupdate::APP_DIR.set(dir);
     }
+    crash::install();
     // wgpu (Vulkan): the OpenGL path drew broken letters on some phones
     let options = eframe::NativeOptions {
         android_app: Some(android),
@@ -198,6 +204,12 @@ pub fn set_apk_installer(f: fn(&str) -> Result<bool, String>) {
 #[cfg(target_os = "android")]
 pub fn set_keep_screen_on(f: fn(bool)) {
     let _ = awake::HOOK.set(f);
+}
+
+/// Android: function that puts text on the system clipboard ("Kopieren").
+#[cfg(target_os = "android")]
+pub fn set_clipboard(f: fn(&str)) {
+    let _ = clip::HOOK.set(f);
 }
 
 /// Called by the Android shell when the phone switches between light and dark.

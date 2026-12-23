@@ -256,11 +256,13 @@ class Peripheral {
 
                         @Override
                         public void onServicesDiscovered(BluetoothGatt gatt, int status) {
-                            if (status != BluetoothGatt.GATT_SUCCESS) {
-                                throw new RuntimeException("Unable to discover services");
-                            }
-
-                            Peripheral.this.wakeCommand(future, gatt.getServices());
+                            // a failure goes back to the caller instead of ending the app
+                            Peripheral.this.asyncWithFuture(future, () -> {
+                                if (status != BluetoothGatt.GATT_SUCCESS) {
+                                    throw new RuntimeException("Unable to discover services (" + status + ")");
+                                }
+                                Peripheral.this.wakeCommand(future, gatt.getServices());
+                            });
                         }
                         @Override
                         public void onConnectionStateChange(BluetoothGatt gatt, int status, int newState) {
@@ -501,6 +503,30 @@ class Peripheral {
     }
 
     private class Callback extends BluetoothGattCallback {
+        /**
+         * Hands a system callback to the running step. These calls come on a
+         * Bluetooth system thread where an exception would end the whole app:
+         * a callback that belongs to no step (e.g. the services announced again
+         * after the detector restarted into its bootloader) is ignored, any other
+         * error ends the running step so the next one can go on (the caller's
+         * timeout reports it).
+         */
+        private void forward(Runnable r) {
+            synchronized (Peripheral.this) {
+                if (Peripheral.this.commandCallback == null) {
+                    return;
+                }
+                try {
+                    r.run();
+                } catch (UnexpectedCallbackException ex) {
+                    // not meant for the running step
+                } catch (Throwable ex) {
+                    Peripheral.this.commandCallback = null;
+                    Peripheral.this.runNextCommand();
+                }
+            }
+        }
+
         @Override
         public void onConnectionStateChange(BluetoothGatt gatt, int status, int newState) {
             synchronized (Peripheral.this) {
@@ -512,10 +538,8 @@ class Peripheral {
                         Peripheral.this.connected = false;
                         break;
                 }
-                if (Peripheral.this.commandCallback != null) {
-                    Peripheral.this.commandCallback.onConnectionStateChange(gatt, status, newState);
-                }
             }
+            this.forward(() -> Peripheral.this.commandCallback.onConnectionStateChange(gatt, status, newState));
             switch (newState) {
                 case BluetoothGatt.STATE_CONNECTED:
                     Peripheral.this.adapter.onConnectionStateChanged(Peripheral.this.device.getAddress(), true);
@@ -528,38 +552,22 @@ class Peripheral {
 
         @Override
         public void onCharacteristicRead(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, int status) {
-            synchronized (Peripheral.this) {
-                if (Peripheral.this.commandCallback != null) {
-                    Peripheral.this.commandCallback.onCharacteristicRead(gatt, characteristic, status);
-                }
-            }
+            this.forward(() -> Peripheral.this.commandCallback.onCharacteristicRead(gatt, characteristic, status));
         }
 
         @Override
         public void onCharacteristicWrite(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, int status) {
-            synchronized (Peripheral.this) {
-                if (Peripheral.this.commandCallback != null) {
-                    Peripheral.this.commandCallback.onCharacteristicWrite(gatt, characteristic, status);
-                }
-            }
+            this.forward(() -> Peripheral.this.commandCallback.onCharacteristicWrite(gatt, characteristic, status));
         }
 
         @Override
         public void onServicesDiscovered(BluetoothGatt gatt, int status) {
-            synchronized (Peripheral.this) {
-                if (Peripheral.this.commandCallback != null) {
-                    Peripheral.this.commandCallback.onServicesDiscovered(gatt, status);
-                }
-            }
+            this.forward(() -> Peripheral.this.commandCallback.onServicesDiscovered(gatt, status));
         }
 
         @Override
         public void onMtuChanged(BluetoothGatt gatt, int mtu, int status) {
-            synchronized (Peripheral.this) {
-                if (Peripheral.this.commandCallback != null) {
-                    Peripheral.this.commandCallback.onMtuChanged(gatt, mtu, status);
-                }
-            }
+            this.forward(() -> Peripheral.this.commandCallback.onMtuChanged(gatt, mtu, status));
         }
 
         // Android 13+: the value comes with the call (the characteristic's own
@@ -589,11 +597,12 @@ class Peripheral {
 
         @Override
         public void onDescriptorWrite(BluetoothGatt gatt, BluetoothGattDescriptor descriptor, int status) {
-            synchronized (Peripheral.this) {
-                if (Peripheral.this.commandCallback != null) {
-                    Peripheral.this.commandCallback.onDescriptorWrite(gatt, descriptor, status);
-                }
-            }
+            this.forward(() -> Peripheral.this.commandCallback.onDescriptorWrite(gatt, descriptor, status));
+        }
+
+        @Override
+        public void onDescriptorRead(BluetoothGatt gatt, BluetoothGattDescriptor descriptor, int status) {
+            this.forward(() -> Peripheral.this.commandCallback.onDescriptorRead(gatt, descriptor, status));
         }
     }
 
