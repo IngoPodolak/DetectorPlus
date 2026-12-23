@@ -79,7 +79,13 @@ pub enum FwEvent {
     Versions { mac: String, app: String },
     Progress { mac: String, step: String, frac: f32 },
     Done { mac: String, ok: bool, msg: String, app_after: String, renamed: Option<String> },
+    /// A line for the update log (steps, repeats, errors).
+    Log { mac: String, line: String },
 }
+
+/// Whole attempts per bootloader phase: after a break the detector is
+/// connected again and the phase starts over (it waits in its bootloader).
+pub const PHASE_ATTEMPTS: u32 = 3;
 
 #[derive(Clone)]
 pub struct FwJob {
@@ -149,6 +155,13 @@ pub async fn open(central: &Adapter, id: &PeripheralId) -> Result<Session, Strin
 impl Session {
     async fn send(&mut self, bytes: &[u8]) -> Result<(), String> {
         tokio::time::timeout(Duration::from_millis(4000), self.p.write(&self.w, bytes, wt(&self.w))).await.map_err(|_| "Zeitüberschreitung beim Senden".to_string())?.map_err(|e| e.to_string())
+    }
+
+    /// Throw away notifications already waiting (late answers to an earlier
+    /// packet), so the next answer belongs to the next packet.
+    fn drain(&mut self) {
+        use futures::FutureExt;
+        while let Some(Some(_)) = self.notes.next().now_or_never() {}
     }
 
     /// Next notification that `accept` takes, within `ms`.
@@ -251,23 +264,39 @@ impl Session {
 
 // ------------------------------------------------------- bootloader links ----
 
+/// A complete Cypress bootloader frame: `01 status len(LE) … checksum(LE) 17`.
+pub fn is_boot_frame(d: &[u8]) -> bool {
+    d.len() >= 7 && d[0] == 0x01 && d[d.len() - 1] == 0x17 && u16::from_le_bytes([d[2], d[3]]) as usize + 7 == d.len()
+}
+
 /// Cypress packets straight on the boot service: 1000 ms per reply, 3 tries,
-/// 500 ms pause (NikoBleDevice::SendFirmwareRequest).
+/// 500 ms pause (NikoBleDevice::SendFirmwareRequest). Unlike the original,
+/// answers that arrive late (after a retry) are thrown away before the next
+/// packet, only complete bootloader frames count as an answer, and a failed
+/// write is retried too.
 struct BootLink<'a>(&'a mut Session);
 
 impl Link for BootLink<'_> {
     async fn xfer(&mut self, packet: Vec<u8>, reply: bool) -> Result<Vec<u8>, String> {
+        let cmd = packet.get(1).copied().unwrap_or(0);
+        let mut why = String::from("keine Antwort");
         for _ in 0..3 {
-            self.0.send(&packet).await?;
-            if !reply {
-                return Ok(Vec::new());
-            }
-            if let Some(r) = self.0.wait(1000, |d| Some(d.to_vec())).await {
-                return Ok(r);
+            self.0.drain();
+            match self.0.send(&packet).await {
+                Ok(()) => {
+                    if !reply {
+                        return Ok(Vec::new());
+                    }
+                    if let Some(r) = self.0.wait(1000, |d| is_boot_frame(d).then(|| d.to_vec())).await {
+                        return Ok(r);
+                    }
+                    why = "keine Antwort".into();
+                }
+                Err(e) => why = format!("Senden fehlgeschlagen: {e}"),
             }
             tokio::time::sleep(Duration::from_millis(500)).await;
         }
-        Err("Bootloader antwortet nicht".into())
+        Err(format!("Bootloader antwortet nicht (Befehl {cmd:02X}, {why})"))
     }
 }
 
@@ -319,15 +348,40 @@ pub async fn run_update(central: Adapter, job: FwJob, send: impl Fn(FwEvent) + S
     let mac = job.mac.clone();
     let progress = |step: &str, frac: f32| send(FwEvent::Progress { mac: mac.clone(), step: step.into(), frac });
     let result = update_inner(&central, &job, &progress, &send).await;
+    let line = match &result {
+        Ok((app, _)) => format!("Update fertig, Anwendung jetzt {app}"),
+        Err(e) if e == "BEREITS_AKTUELL" => "Bereits aktuell".to_string(),
+        Err(e) => format!("Fehler: {e}"),
+    };
+    send(FwEvent::Log { mac: job.mac.clone(), line });
     match result {
         Ok((app_after, renamed)) => send(FwEvent::Done { mac: job.mac.clone(), ok: true, msg: String::new(), app_after, renamed }),
         Err(e) => send(FwEvent::Done { mac: job.mac.clone(), ok: false, msg: e, app_after: String::new(), renamed: None }),
     }
 }
 
+/// Connect again after a restart of the detector: a few rounds, because a
+/// detector that has just written its bootloader may need longer.
+async fn reopen(central: &Adapter, id: &PeripheralId, log: &(dyn Fn(String) + Sync)) -> Result<Session, String> {
+    let mut last = String::new();
+    for round in 0..3 {
+        match open(central, id).await {
+            Ok(s) => return Ok(s),
+            Err(e) => {
+                log(format!("Verbinden (Runde {}) fehlgeschlagen: {e}", round + 1));
+                last = e;
+                tokio::time::sleep(Duration::from_secs(5)).await;
+            }
+        }
+    }
+    Err(last)
+}
+
 async fn update_inner(central: &Adapter, job: &FwJob, progress: &(dyn Fn(&str, f32) + Sync), send: &(dyn Fn(FwEvent) + Sync)) -> Result<(String, Option<String>), String> {
+    let log = |line: String| send(FwEvent::Log { mac: job.mac.clone(), line });
     progress("Verbinden", 0.0);
-    let mut s = open(central, &job.id).await?;
+    let mut s = reopen(central, &job.id, &log).await?;
+    log(format!("Verbunden{}", if s.boot { " (Melder im Bootloader)" } else { "" }));
     let in_boot = s.boot;
     let (mut app, mut boot, mut actor, mut saved) = (String::new(), String::new(), String::new(), None);
     if !in_boot {
@@ -339,6 +393,13 @@ async fn update_inner(central: &Adapter, job: &FwJob, progress: &(dyn Fn(&str, f
         saved = s.request(T_GET_USER_CONFIG, &[], Some(T_GET_USER_CONFIG + 1)).await.ok().filter(|c| c.len() >= USER_CONFIG_LEN);
     }
     let phases = plan(job.kind, &job.images.versions, &app, &boot, &actor, in_boot);
+    log(format!(
+        "Melder: Anwendung {} · Bootloader {} · Aktor {} → Schritte: {}",
+        if app.is_empty() { "?" } else { &app },
+        if boot.is_empty() { "?" } else { &boot },
+        if actor.is_empty() { "-" } else { &actor },
+        if phases.is_empty() { "keine".to_string() } else { phases.iter().map(|p| format!("{} ({})", p.1, p.0)).collect::<Vec<_>>().join(", ") }
+    ));
     if phases.is_empty() {
         s.close().await;
         return Err("BEREITS_AKTUELL".into());
@@ -353,8 +414,9 @@ async fn update_inner(central: &Adapter, job: &FwJob, progress: &(dyn Fn(&str, f
             if s.boot {
                 s.close().await;
                 tokio::time::sleep(Duration::from_secs(10)).await;
-                s = open(central, &job.id).await?;
+                s = reopen(central, &job.id, &log).await?;
             }
+            log(format!("{label}: über den Melder übertragen"));
             s.login(job.pin).await?;
             let mut in_actor_boot = false;
             for _ in 0..3 {
@@ -373,30 +435,58 @@ async fn update_inner(central: &Adapter, job: &FwJob, progress: &(dyn Fn(&str, f
             progress(&format!("{label} übertragen"), base);
             bootloader::program(name, text, None, bootloader::ACTOR_MAX_TRANSFER, &mut ActorLink(&mut s), |f| progress(&format!("{label} übertragen"), base + f / n)).await.map_err(|e| format!("{label}: {e}"))?;
         } else {
-            if !s.boot {
-                progress(&format!("{label}: Bootloader starten"), base);
-                let _ = s.request(T_JUMP_TO_BOOT, &[1], None).await;
-                s.close().await;
-                tokio::time::sleep(Duration::from_secs(10)).await;
-                s = open(central, &job.id).await?;
+            let mut attempt = 1;
+            loop {
                 if !s.boot {
-                    return Err("Der Melder ist nicht in den Bootloader gewechselt.".into());
+                    progress(&format!("{label}: Bootloader starten"), base);
+                    log(format!("{label}: Melder in den Bootloader schalten"));
+                    let _ = s.request(T_JUMP_TO_BOOT, &[1], None).await;
+                    s.close().await;
+                    tokio::time::sleep(Duration::from_secs(10)).await;
+                    s = reopen(central, &job.id, &log).await?;
+                    if !s.boot {
+                        log(format!("{label}: Melder meldet sich nicht im Bootloader"));
+                        if attempt < PHASE_ATTEMPTS {
+                            attempt += 1;
+                            continue;
+                        }
+                        return Err("Der Melder ist nicht in den Bootloader gewechselt.".into());
+                    }
+                }
+                let step = if attempt > 1 { format!("{label} übertragen (Versuch {attempt})") } else { format!("{label} übertragen") };
+                progress(&step, base);
+                log(format!("{step}: {name}"));
+                let r = bootloader::program(name, text, Some(bootloader::SENSOR_KEY), bootloader::SENSOR_MAX_TRANSFER, &mut BootLink(&mut s), |f| progress(&step, base + f / n)).await;
+                match r {
+                    Ok(()) => {
+                        log(format!("{label}: fertig"));
+                        break;
+                    }
+                    Err(e) => {
+                        log(format!("{label}: abgebrochen – {e}"));
+                        // a broken transfer leaves the detector in its bootloader:
+                        // connect again and start the phase over
+                        s.close().await;
+                        if attempt >= PHASE_ATTEMPTS {
+                            return Err(format!("{label}: {e} (nach {PHASE_ATTEMPTS} Versuchen)"));
+                        }
+                        attempt += 1;
+                        progress(&format!("{label}: neuer Versuch {attempt}"), base);
+                        tokio::time::sleep(Duration::from_secs(3)).await;
+                        s = reopen(central, &job.id, &log).await?;
+                    }
                 }
             }
-            progress(&format!("{label} übertragen"), base);
-            bootloader::program(name, text, Some(bootloader::SENSOR_KEY), bootloader::SENSOR_MAX_TRANSFER, &mut BootLink(&mut s), |f| progress(&format!("{label} übertragen"), base + f / n))
-                .await
-                .map_err(|e| format!("{label}: {e}"))?;
         }
         // the detector restarts; 10 s like the original between phases
         s.close().await;
         tokio::time::sleep(Duration::from_secs(10)).await;
         if k + 1 < phases.len() {
-            s = open(central, &job.id).await?;
+            s = reopen(central, &job.id, &log).await?;
         }
     }
     progress("Einstellungen wiederherstellen", 0.99);
-    let mut s = open(central, &job.id).await?;
+    let mut s = reopen(central, &job.id, &log).await?;
     if s.boot {
         return Err("Der Melder startet nach dem Update im Bootloader – bitte erneut versuchen.".into());
     }

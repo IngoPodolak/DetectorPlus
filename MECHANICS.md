@@ -80,6 +80,18 @@ Sources: Niko.Services `FirmwareService`, `ToolsMaintenanceFirmwareViewModel`, `
 - Images: BL1 bootloader; AP1 230 V; AP3 slave/BMS; AP4 DALI comfort; AP6 DALI standard; AP2/AP5 actors.
 - Order: bootloader → application → actor; actor first when the new application is below 02.18. 10 s pause between phases. Settings read before and written back after.
 - Sensor phase: JumpToBoot(1), wait 10 s, reconnect on the boot service; Cypress packets ≤ 250 bytes, key `49 A1 34 B6 C7 79`, 1 s per reply, 3 tries, 500 ms pause.
+  The original (`NikoBleDevice.SendFirmwareRequest`) waits on one TaskCompletionSource per packet with a
+  1000 ms CancellationTokenSource and on failure sleeps 500 ms and calls itself with retries − 1.
+- Rebuild choices for detectors whose transfer kept breaking off (reported for an M42, Android and
+  Windows): before each packet, answers still waiting are dropped (a late answer after a retry would
+  otherwise be taken for the next packet's answer); only whole Cypress frames (`01 … 17`, length
+  matching) count as an answer; a failed write is retried like a missing answer; a broken sensor phase
+  is started over up to 3 times (`PHASE_ATTEMPTS`: close, 3 s, connect again – the detector waits in its
+  bootloader); after each restart connecting is tried in up to 3 rounds 5 s apart. Errors name the row
+  ("Zeile 112 von 512: Bootloader antwortet nicht (Befehl 39, keine Antwort)").
+- Update log: every start, plan (versions → steps), phase, repeat, error and result goes to
+  `update_protokoll.txt` (restarted above 1 MB) and under the list as "Update-Protokoll" with
+  "Kopieren", "Datei öffnen", "Leeren" (last 300 lines).
 - Actor phase: JumpToBoot(2), wait 3 s, BootState must be 1; packets ≤ 72 bytes inside telegram 20/21, no key; no answer to Exit (0x3B) is fine.
 - Cypress frame: `01 cmd len(LE) payload checksum(LE) 17`; commands 0x38 enter, 0x32 flash size, 0x37 send data, 0x39 program row, 0x3A verify row, 0x31 verify checksum, 0x3B exit; v1 files 0x49/0x4C/0x4D.
 - The original updates one detector at a time; the automatic list mode does the same (one after another), writes MAC, name, type, firmware before/after, status and time to `update_liste.csv`.

@@ -1,3 +1,10 @@
+**Neu in 1.1.5**
+- Firmware-Update robuster: verspätete Antworten des Melders bringen die Übertragung nicht mehr
+  durcheinander, Schreibfehler werden wiederholt, und bricht eine Übertragung ab, verbindet die App
+  sich neu und setzt bis zu 3-mal neu an.
+- **Update-Protokoll** unter der Melder-Liste: zeigt jeden Schritt und genau, wo ein Update abbricht
+  („Kopieren“ zum Weiterschicken).
+
 **Neu in 1.1.4**
 - **Android:** Verbinden mit Bluetooth-Meldern funktioniert wieder – die App stellt jetzt wie die
   Original-App größere Bluetooth-Pakete ein, damit die Einstellungen des Melders vollständig ankommen.

@@ -95,7 +95,7 @@ pub async fn program<L: Link>(name: &str, text: &str, key: Option<[u8; 6]>, max_
     let mut s = Session { link, crc: report.checksum_crc };
     if report.version == 0 {
         // StartBootloadOperation @0x23c8: enter, compare chip, bootloader 1.x
-        let r = s.cmd(CMD_ENTER, key.as_ref().map(|k| &k[..]).unwrap_or(&[])).await?;
+        let r = s.cmd(CMD_ENTER, key.as_ref().map(|k| &k[..]).unwrap_or(&[])).await.map_err(|e| format!("Bootloader-Start: {e}"))?;
         if r.len() < 8 {
             return Err("Antwort auf Bootloader-Start zu kurz".into());
         }
@@ -133,24 +133,25 @@ pub async fn program<L: Link>(name: &str, text: &str, key: Option<[u8; 6]>, max_
             // min(chunk, remaining) so short rows are never over-read
             let chunk = max_transfer - 7;
             let mut off = 0;
+            let at = |e: String| format!("Zeile {} von {data_rows}: {e}", k + 1);
             while size - off > max_transfer - 10 {
                 let n = chunk.min(size - off);
-                s.cmd(CMD_SEND_DATA, &data[off..off + n]).await?;
+                s.cmd(CMD_SEND_DATA, &data[off..off + n]).await.map_err(at)?;
                 off += n;
             }
             let mut p = vec![array];
             p.extend_from_slice(&row.to_le_bytes());
             p.extend_from_slice(&data[off..]);
-            s.cmd(CMD_PROGRAM_ROW, &p).await?;
+            s.cmd(CMD_PROGRAM_ROW, &p).await.map_err(at)?;
             // VerifyRow @0x2e74
-            let v = s.cmd(CMD_VERIFY_ROW, &[array, row as u8, (row >> 8) as u8]).await?;
+            let v = s.cmd(CMD_VERIFY_ROW, &[array, row as u8, (row >> 8) as u8]).await.map_err(at)?;
             let expect = file_ck.wrapping_add(array).wrapping_add(row as u8).wrapping_add((row >> 8) as u8).wrapping_add(size as u8).wrapping_add((size >> 8) as u8);
             if v.first() != Some(&expect) {
                 return Err(format!("Prüfsumme von Zeile {row} stimmt nicht"));
             }
             progress((k + 1) as f32 / data_rows as f32);
         }
-        let v = s.cmd(CMD_VERIFY_CHECKSUM, &[]).await?;
+        let v = s.cmd(CMD_VERIFY_CHECKSUM, &[]).await.map_err(|e| format!("Gesamtprüfung: {e}"))?;
         if v.first() == Some(&0) {
             return Err("Gesamtprüfung der Firmware fehlgeschlagen".into());
         }

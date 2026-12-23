@@ -315,6 +315,12 @@ pub struct FwUpdate {
     next_demo_at: f64,
     dirty_list: bool,
     save_list: bool,
+    /// update log: steps, repeats and errors of the real updates
+    pub log: Vec<String>,
+}
+
+fn log_file() -> PathBuf {
+    data_dir().join("update_protokoll.txt")
 }
 
 impl FwUpdate {
@@ -338,10 +344,15 @@ impl FwUpdate {
             next_demo_at: 0.0,
             dirty_list: false,
             save_list: persist,
+            log: Vec::new(),
         };
         if persist {
             s.reload();
             s.load_list();
+            if let Ok(t) = std::fs::read_to_string(log_file()) {
+                let lines: Vec<&str> = t.lines().collect();
+                s.log = lines[lines.len().saturating_sub(300)..].iter().map(|l| l.to_string()).collect();
+            }
             if let Some(m) = std::fs::read_to_string(mode_file()).ok().and_then(|t| UpdateMode::from_key(&t)) {
                 s.mode = m;
             }
@@ -655,7 +666,9 @@ impl FwUpdate {
                             e.renamed = n;
                         }
                     }
+                    let line = format!("{} {}: Demo-Update fertig, Anwendung jetzt {}", e.mac, e.name, niko::show_version(&v));
                     self.dirty_list = true;
+                    self.log_line(&line);
                 } else {
                     self.entries[k].status = Status::Running(t, step.into());
                 }
@@ -685,6 +698,8 @@ impl FwUpdate {
             } else {
                 self.entries[k].status = Status::Running(0.0, "Bootloader starten".into());
                 self.entries[k].started_at = now;
+                let line = format!("{} {}: Demo-Update gestartet", self.entries[k].mac, self.entries[k].name);
+                self.log_line(&line);
             }
             return;
         }
@@ -731,7 +746,9 @@ impl FwUpdate {
         }
         // a detector found only in the bootloader has no name of its own to build on
         let rename = (self.rename && e.name != "Niko Boot").then(|| Self::new_name(&self.pattern, &e.name, &niko::show_version(&target), &e.mac));
+        let line = format!("{} {}: Update gestartet ({}, Paket {})", e.mac, e.name, kind.label(), self.active.and_then(|a| self.bundles.get(a)).map(|b| b.name.as_str()).unwrap_or("?"));
         self.requests.push(crate::ble::Cmd::FwUpdate(FwJob { id, mac: e.mac.clone(), kind, short_id: e.short_id, pin, images, rename }));
+        self.log_line(&line);
         self.entries[k].status = Status::Running(0.0, "Verbinden".into());
         self.entries[k].started_at = now;
     }
@@ -745,6 +762,10 @@ impl FwUpdate {
                     self.entries[k].fw_before = app.clone();
                     self.dirty_list = true;
                 }
+            }
+            FwEvent::Log { mac, line } => {
+                let name = self.entries.iter().find(|e| e.mac.eq_ignore_ascii_case(mac)).map(|e| e.name.clone()).unwrap_or_default();
+                self.log_line(&format!("{mac} {name}: {line}"));
             }
             FwEvent::Progress { mac, step, frac } => {
                 if let Some(k) = find(self, mac) {
@@ -775,6 +796,28 @@ impl FwUpdate {
                     self.requests.push(crate::ble::Cmd::StartScan);
                 }
             }
+        }
+    }
+
+    /// One line in the update log (shown under the list, kept in
+    /// `update_protokoll.txt`).
+    pub fn log_line(&mut self, text: &str) {
+        let line = format!("{} {text}", chrono::Local::now().format("%d.%m.%Y %H:%M:%S"));
+        if self.save_list {
+            use std::io::Write;
+            let _ = std::fs::create_dir_all(data_dir());
+            // the file is started over when it gets large
+            let path = log_file();
+            if std::fs::metadata(&path).map(|m| m.len() > 1_000_000).unwrap_or(false) {
+                let _ = std::fs::remove_file(&path);
+            }
+            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+                let _ = writeln!(f, "{line}");
+            }
+        }
+        self.log.push(line);
+        if self.log.len() > 300 {
+            self.log.remove(0);
         }
     }
 
@@ -1126,6 +1169,39 @@ impl FwUpdate {
             for m in remove {
                 self.dequeue(&m);
             }
+            self.log_ui(ui);
+        });
+    }
+
+    /// "Update-Protokoll": the last steps, repeats and errors, to copy and
+    /// send along when an update breaks off.
+    fn log_ui(&mut self, ui: &mut egui::Ui) {
+        if self.log.is_empty() {
+            return;
+        }
+        ui.add_space(6.0);
+        egui::CollapsingHeader::new(RichText::new(format!("Update-Protokoll ({} Einträge)", self.log.len())).strong()).id_salt("fw_log").show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("Kopieren").clicked() {
+                    ui.ctx().copy_text(self.log.join("\n"));
+                    self.msg = Some(("Protokoll in die Zwischenablage kopiert.".into(), true));
+                }
+                if !cfg!(target_os = "android") && self.save_list && ui.button("Datei öffnen").clicked() {
+                    crate::cloud::open_url(&log_file().to_string_lossy());
+                }
+                if ui.button("Leeren").clicked() {
+                    self.log.clear();
+                    if self.save_list {
+                        let _ = std::fs::write(log_file(), "");
+                    }
+                }
+            });
+            egui::ScrollArea::vertical().id_salt("fw_log_scroll").max_height(220.0).stick_to_bottom(true).show(ui, |ui| {
+                for l in self.log.iter().rev().take(60).collect::<Vec<_>>().into_iter().rev() {
+                    let bad = l.contains("Fehler") || l.contains("abgebrochen") || l.contains("fehlgeschlagen");
+                    ui.label(RichText::new(l).small().monospace().color(if bad { CORAL } else { MUTED() }));
+                }
+            });
         });
     }
 
@@ -1275,6 +1351,27 @@ mod tests {
 
     fn demo_entry(mac: &str) -> Entry {
         Entry { mac: mac.into(), name: mac.into(), model: String::new(), fw_before: "0218".into(), fw_after: String::new(), status: Status::Waiting, time: String::new(), renamed: String::new(), demo: true, kind: Some(Kind::Master230), short_id: 1, locked: false, id: None, started_at: 0.0, boot: false, address: String::new() }
+    }
+
+    #[test]
+    fn only_whole_bootloader_frames_count_as_answer() {
+        use crate::detble::is_boot_frame;
+        assert!(is_boot_frame(&[0x01, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0x17]));
+        assert!(is_boot_frame(&[0x01, 0x00, 0x01, 0x00, 0x05, 0xFA, 0xFF, 0x17]));
+        // a detector telegram, a cut-off frame, a frame with a wrong length
+        assert!(!is_boot_frame(&crate::niko::telegram(17, &[1])));
+        assert!(!is_boot_frame(&[0x01, 0x00, 0x04, 0x00, 0x05]));
+        assert!(!is_boot_frame(&[0x01, 0x00, 0x02, 0x00, 0x05, 0xFA, 0xFF, 0x17]));
+    }
+
+    #[test]
+    fn log_keeps_the_last_lines() {
+        let mut f = FwUpdate::new(false);
+        for k in 0..320 {
+            f.log_line(&format!("Zeile {k}"));
+        }
+        assert_eq!(f.log.len(), 300);
+        assert!(f.log.last().unwrap().ends_with("Zeile 319"));
     }
 
     #[test]
