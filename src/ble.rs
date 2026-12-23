@@ -51,6 +51,21 @@ pub struct Found {
     pub manufacturer: Vec<(u16, Vec<u8>)>,
 }
 
+/// A newer report of a device already in the list. Reports without advert
+/// data (e.g. while or right after a connection, the system keeps the device
+/// but forgets its advert) keep the last known name, services and
+/// manufacturer data, so a detector does not vanish from the list.
+pub fn merge_found(old: &Found, new: &Found) -> Found {
+    Found {
+        id: new.id.clone(),
+        name: if new.name.is_empty() { old.name.clone() } else { new.name.clone() },
+        address: new.address.clone(),
+        rssi: new.rssi.or(old.rssi),
+        services: if new.services.is_empty() { old.services.clone() } else { new.services.clone() },
+        manufacturer: if new.manufacturer.is_empty() { old.manufacturer.clone() } else { new.manufacturer.clone() },
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct CharInfo {
     pub service: Uuid,
@@ -189,7 +204,12 @@ impl Ble {
                                                 det = Some(s);
                                                 det_send(DetEvent::Ready(info));
                                             }
-                                            Err(e) => det_send(DetEvent::Result { op: "connect".into(), ok: false, msg: e, data: Vec::new() }),
+                                            Err(e) => {
+                                                det_send(DetEvent::Result { op: "connect".into(), ok: false, msg: e, data: Vec::new() });
+                                                // back to the list: keep searching (quietly, the
+                                                // error message stays on screen)
+                                                let _ = central.start_scan(ScanFilter::default()).await;
+                                            }
                                         }
                                     }
                                     Cmd::DetSetConfig(_) | Cmd::DetRename { .. } | Cmd::DetLed(_) | Cmd::DetFactoryReset | Cmd::DetSetPin(_) => {
@@ -223,6 +243,12 @@ impl Ble {
                                             s.close().await;
                                         }
                                         det_send(crate::detble::DetEvent::Closed);
+                                        // the search was stopped for the connection: start it
+                                        // again, so the detector shows up again at once (it
+                                        // advertises again after the disconnect)
+                                        if central.start_scan(ScanFilter::default()).await.is_ok() {
+                                            send(Event::Scanning(true));
+                                        }
                                     }
                                     Cmd::DetFlow { op, flow, data } => {
                                         use crate::detble::DetEvent;

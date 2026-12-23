@@ -351,6 +351,13 @@ One telegram sequence at a time; further ones wait in a queue (original: one-slo
   the app update to the installer. "Ordner öffnen" is hidden on Android.
 - Progress cards (`widgets::busy_bar`) wrap long texts so a narrow phone page never gets wider.
 
+## Bluetooth detectors: search after leaving a detector (asked for by the person)
+- Connecting stops the search (it disturbs the connection, Android in particular). Leaving the detector
+  (`DetClose`) and a failed connection now start the search again, so the detector shows up again
+  without "Neu suchen".
+- Reports of a known device without advert data keep its last name, services and manufacturer data
+  (`ble::merge_found`), so a detector does not drop out of the list after a connection.
+
 ## Bluetooth detectors: Info → Kommunikation
 - Demo detectors: "Kommunikation (simuliert)" with a note that a simulated detector answers.
 - Real detectors (asked for by the person): "Kommunikation (Bluetooth)", "Verbunden mit <MAC> · Signal

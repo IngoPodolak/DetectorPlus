@@ -184,6 +184,10 @@ impl DetectorApp {
                 Page::Bluetooth
             }
             Some("ir") => Page::Ir,
+            Some("ir-suche") => {
+                ir.open_demo_find();
+                Page::Ir
+            }
             Some("ir-settings") => {
                 ir.open_demo_settings();
                 Page::Ir
@@ -281,7 +285,7 @@ impl DetectorApp {
                 Event::Device(f) => {
                     for list in [&mut self.detectors.real_found, &mut self.fw.real_found] {
                         if let Some(x) = list.iter_mut().find(|x| x.id == f.id) {
-                            *x = f.clone();
+                            *x = crate::ble::merge_found(x, f);
                         } else {
                             list.push(f.clone());
                         }

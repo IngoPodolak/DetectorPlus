@@ -1,3 +1,7 @@
+**Neu in 1.2.2 / New in 1.2.2**
+- Bluetooth-Melder: Wer einen verbundenen Melder verlässt, findet ihn sofort wieder in der Liste –
+  die Suche startet nach dem Trennen (und nach einem fehlgeschlagenen Verbinden) von selbst neu.
+
 **Neu in 1.2.1 / New in 1.2.1**
 - **Android:** Heruntergeladene Handbücher (PDF) öffnen sich jetzt in der PDF-App des Handys; auch
   Website-, E-Mail- und Telefon-Links funktionieren. Die Handbücher kommen direkt von der Niko-Website.

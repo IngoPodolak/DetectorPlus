@@ -152,6 +152,12 @@ impl IrTool {
         self.step = Step::Urc(ty);
     }
 
+    /// Screenshot start `--page ir-suche`: the adapter search while it runs.
+    pub fn open_demo_find(&mut self) {
+        self.step = Step::FindDongle;
+        self.scanning = true;
+    }
+
     pub fn open_demo_settings(&mut self) {
         self.without_dongle = true;
         self.step = Step::Settings(IrSeries::S41700Two);
