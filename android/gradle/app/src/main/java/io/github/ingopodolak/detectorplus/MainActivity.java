@@ -33,6 +33,8 @@ public class MainActivity extends NativeActivity {
 
     private static native void nativeNight(boolean night);
 
+    private static native void nativeLanguage(String tag);
+
     /** The running activity, for the app update. */
     private static volatile MainActivity current;
 
@@ -142,6 +144,8 @@ public class MainActivity extends NativeActivity {
         current = this;
         noteCrashes();
         nativeInit();
+        // phone language, for "Sprache: System" (German, otherwise English)
+        nativeLanguage(java.util.Locale.getDefault().toLanguageTag());
         super.onCreate(savedInstanceState);
         askPermissions();
         reportNight(getResources().getConfiguration());

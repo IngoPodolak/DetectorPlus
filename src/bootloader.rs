@@ -7,6 +7,7 @@
 #![allow(dead_code)]
 
 use crate::cyacd;
+use crate::i18n::tr;
 
 pub const CMD_VERIFY_CHECKSUM: u8 = 0x31;
 pub const CMD_GET_FLASH_SIZE: u8 = 0x32;
@@ -48,14 +49,14 @@ pub fn packet(cmd: u8, payload: &[u8], crc: bool) -> Vec<u8> {
 /// statuses come back as `status | 0x4000` like the library).
 pub fn parse_reply(r: &[u8]) -> Result<Vec<u8>, String> {
     if r.len() < 7 || r[0] != 0x01 || *r.last().unwrap() != 0x17 {
-        return Err(format!("Ungültige Antwort vom Bootloader ({} Bytes)", r.len()));
+        return Err(trf!("Ungültige Antwort vom Bootloader ({} Bytes)", "Invalid reply from the bootloader ({} bytes)", r.len()));
     }
     let len = u16::from_le_bytes([r[2], r[3]]) as usize;
     if len + 7 != r.len() {
-        return Err("Antwortlänge passt nicht".into());
+        return Err(tr("Antwortlänge passt nicht", "Reply length does not match").into());
     }
     if r[1] != 0 {
-        return Err(format!("Bootloader meldet Fehler 0x{:04X}", r[1] as u16 | 0x4000));
+        return Err(trf!("Bootloader meldet Fehler 0x{:04X}", "Bootloader reports error 0x{:04X}", r[1] as u16 | 0x4000));
     }
     Ok(r[4..4 + len].to_vec())
 }
@@ -88,28 +89,28 @@ impl<L: Link> Session<'_, L> {
 pub async fn program<L: Link>(name: &str, text: &str, key: Option<[u8; 6]>, max_transfer: usize, link: &mut L, mut progress: impl FnMut(f32) + Send) -> Result<(), String> {
     let report = cyacd::check(name, text)?;
     if !report.bad_rows.is_empty() {
-        return Err(format!("Firmware-Datei fehlerhaft (Zeile {})", report.bad_rows[0]));
+        return Err(trf!("Firmware-Datei fehlerhaft (Zeile {})", "Firmware file is faulty (row {})", report.bad_rows[0]));
     }
     let lines: Vec<&str> = text.lines().map(|l| l.trim()).filter(|l| !l.is_empty()).collect();
     let data_rows = lines.iter().skip(1).filter(|l| l.starts_with(':')).count().max(1);
     let mut s = Session { link, crc: report.checksum_crc };
     if report.version == 0 {
         // StartBootloadOperation @0x23c8: enter, compare chip, bootloader 1.x
-        let r = s.cmd(CMD_ENTER, key.as_ref().map(|k| &k[..]).unwrap_or(&[])).await.map_err(|e| format!("Bootloader-Start: {e}"))?;
+        let r = s.cmd(CMD_ENTER, key.as_ref().map(|k| &k[..]).unwrap_or(&[])).await.map_err(|e| trf!("Bootloader-Start: {e}", "Bootloader start: {e}"))?;
         if r.len() < 8 {
-            return Err("Antwort auf Bootloader-Start zu kurz".into());
+            return Err(tr("Antwort auf Bootloader-Start zu kurz", "Reply to bootloader start too short").into());
         }
         let sid = u32::from_le_bytes([r[0], r[1], r[2], r[3]]);
         if sid != report.silicon_id || r[4] != report.silicon_rev {
-            return Err(format!("Firmware passt nicht zu diesem Chip ({sid:08X} statt {:08X})", report.silicon_id));
+            return Err(trf!("Firmware passt nicht zu diesem Chip ({sid:08X} statt {:08X})", "Firmware does not match this chip ({sid:08X} instead of {:08X})", report.silicon_id));
         }
         let blver = r[5] as u32 | (r[6] as u32) << 8 | (r[7] as u32) << 16;
         if blver & 0xFF0000 != 0x010000 {
-            return Err(format!("Bootloader-Version {blver:06X} wird nicht unterstützt"));
+            return Err(trf!("Bootloader-Version {blver:06X} wird nicht unterstützt", "Bootloader version {blver:06X} is not supported"));
         }
         let mut ranges: Vec<(u8, u16, u16)> = Vec::new();
         for (k, line) in lines.iter().skip(1).filter(|l| l.starts_with(':')).enumerate() {
-            let b = cyacd::from_ascii(&line[1..]).map_err(|_| "Hex-Fehler")?;
+            let b = cyacd::from_ascii(&line[1..]).map_err(|_| tr("Hex-Fehler", "Hex error"))?;
             let (array, row, size) = (b[0], u16::from_be_bytes([b[1], b[2]]), u16::from_be_bytes([b[3], b[4]]) as usize);
             let data = &b[5..5 + size];
             let file_ck = b[5 + size];
@@ -119,7 +120,7 @@ pub async fn program<L: Link>(name: &str, text: &str, key: Option<[u8; 6]>, max_
                 None => {
                     let fr = s.cmd(CMD_GET_FLASH_SIZE, &[array]).await?;
                     if fr.len() < 4 {
-                        return Err("Antwort Flash-Größe zu kurz".into());
+                        return Err(tr("Antwort Flash-Größe zu kurz", "Flash size reply too short").into());
                     }
                     let r = (array, u16::from_le_bytes([fr[0], fr[1]]), u16::from_le_bytes([fr[2], fr[3]]));
                     ranges.push(r);
@@ -127,13 +128,13 @@ pub async fn program<L: Link>(name: &str, text: &str, key: Option<[u8; 6]>, max_
                 }
             };
             if row < range.1 || row > range.2 {
-                return Err(format!("Zeile {row} liegt außerhalb des Speichers"));
+                return Err(trf!("Zeile {row} liegt außerhalb des Speichers", "Row {row} is outside the memory"));
             }
             // ProgramRow @0x2a7c with the chunking of sub_2bfc, using
             // min(chunk, remaining) so short rows are never over-read
             let chunk = max_transfer - 7;
             let mut off = 0;
-            let at = |e: String| format!("Zeile {} von {data_rows}: {e}", k + 1);
+            let at = |e: String| trf!("Zeile {} von {data_rows}: {e}", "Row {} of {data_rows}: {e}", k + 1);
             while size - off > max_transfer - 10 {
                 let n = chunk.min(size - off);
                 s.cmd(CMD_SEND_DATA, &data[off..off + n]).await.map_err(at)?;
@@ -147,13 +148,13 @@ pub async fn program<L: Link>(name: &str, text: &str, key: Option<[u8; 6]>, max_
             let v = s.cmd(CMD_VERIFY_ROW, &[array, row as u8, (row >> 8) as u8]).await.map_err(at)?;
             let expect = file_ck.wrapping_add(array).wrapping_add(row as u8).wrapping_add((row >> 8) as u8).wrapping_add(size as u8).wrapping_add((size >> 8) as u8);
             if v.first() != Some(&expect) {
-                return Err(format!("Prüfsumme von Zeile {row} stimmt nicht"));
+                return Err(trf!("Prüfsumme von Zeile {row} stimmt nicht", "Checksum of row {row} does not match"));
             }
             progress((k + 1) as f32 / data_rows as f32);
         }
-        let v = s.cmd(CMD_VERIFY_CHECKSUM, &[]).await.map_err(|e| format!("Gesamtprüfung: {e}"))?;
+        let v = s.cmd(CMD_VERIFY_CHECKSUM, &[]).await.map_err(|e| trf!("Gesamtprüfung: {e}", "Overall check: {e}"))?;
         if v.first() == Some(&0) {
-            return Err("Gesamtprüfung der Firmware fehlgeschlagen".into());
+            return Err(tr("Gesamtprüfung der Firmware fehlgeschlagen", "Overall firmware check failed").into());
         }
     } else {
         // RunAction_v1 @0x3db4
@@ -171,7 +172,7 @@ pub async fn program<L: Link>(name: &str, text: &str, key: Option<[u8; 6]>, max_
                 let mut it = rest.split(',').map(|x| u32::from_str_radix(x.trim().trim_start_matches("0x"), 16).unwrap_or(0));
                 info = Some((it.next().unwrap_or(0), it.next().unwrap_or(0)));
             } else if let Some(h) = l.strip_prefix(':') {
-                let b = cyacd::from_ascii(h).map_err(|_| "Hex-Fehler")?;
+                let b = cyacd::from_ascii(h).map_err(|_| tr("Hex-Fehler", "Hex error"))?;
                 let a = u32::from_le_bytes([b[0], b[1], b[2], b[3]]);
                 start = start.min(a);
                 end = end.max(a + (b.len() - 4) as u32);
@@ -185,7 +186,7 @@ pub async fn program<L: Link>(name: &str, text: &str, key: Option<[u8; 6]>, max_
         let mut k = 0;
         for l in &lines[1..] {
             if let Some(h) = l.strip_prefix(':') {
-                let b = cyacd::from_ascii(h).map_err(|_| "Hex-Fehler")?;
+                let b = cyacd::from_ascii(h).map_err(|_| tr("Hex-Fehler", "Hex error"))?;
                 let data = &b[4..];
                 let chunk = max_transfer - 7;
                 let mut off = 0;
@@ -201,13 +202,13 @@ pub async fn program<L: Link>(name: &str, text: &str, key: Option<[u8; 6]>, max_
                 k += 1;
                 progress(k as f32 / data_rows as f32);
             } else if let Some(h) = l.strip_prefix("@EIV:") {
-                let b = cyacd::from_ascii(h).map_err(|_| "Hex-Fehler in @EIV")?;
+                let b = cyacd::from_ascii(h).map_err(|_| tr("Hex-Fehler in @EIV", "Hex error in @EIV"))?;
                 s.cmd(CMD_SET_EIV, &b).await?;
             }
         }
         let v = s.cmd(CMD_VERIFY_CHECKSUM, &[app_id]).await?;
         if v.first() == Some(&0) {
-            return Err("Gesamtprüfung der Firmware fehlgeschlagen".into());
+            return Err(tr("Gesamtprüfung der Firmware fehlgeschlagen", "Overall firmware check failed").into());
         }
     }
     // EndBootloadOperation @0x299c: exit, no reply is read

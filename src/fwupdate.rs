@@ -6,6 +6,7 @@
 
 use crate::detble::{FwEvent, FwJob};
 use crate::detector::{DetectorTool, Kind, NAME_MAX};
+use crate::i18n::tr;
 use crate::niko;
 use crate::theme::*;
 use eframe::egui::{self, Color32, RichText, vec2};
@@ -136,7 +137,7 @@ impl Bundle {
     }
 
     fn load_images(&self) -> Result<FwImages, String> {
-        let versions = self.versions.clone().ok_or("Paketname ohne Versionsangaben")?;
+        let versions = self.versions.clone().ok_or(tr("Paketname ohne Versionsangaben", "Package name without version information"))?;
         let mut files = Vec::new();
         for (n, r) in &self.images {
             if r.is_ok() {
@@ -162,16 +163,22 @@ pub enum UpdateMode {
 impl UpdateMode {
     pub fn label(self) -> &'static str {
         match self {
-            UpdateMode::All => "Alle automatisch",
-            UpdateMode::Selected => "Nur nach Auswahl",
-            UpdateMode::Manual => "Alle manuell",
+            UpdateMode::All => tr("Alle automatisch", "All automatically"),
+            UpdateMode::Selected => tr("Nur nach Auswahl", "Selected only"),
+            UpdateMode::Manual => tr("Alle manuell", "All manually"),
         }
     }
     fn hint(self) -> &'static str {
         match self {
-            UpdateMode::All => "Jeder gefundene Melder wird sofort nacheinander aktualisiert.",
-            UpdateMode::Selected => "Gefundene Melder werden nur gelistet. Erst wenn das Kästchen vor einem Melder markiert ist, wird er aktualisiert – in der Reihenfolge der Markierung.",
-            UpdateMode::Manual => "Gefundene Melder werden gelistet. Jeder hat einen eigenen Update-Knopf; mehrere Klicks werden in der Reihenfolge der Klicks abgearbeitet.",
+            UpdateMode::All => tr("Jeder gefundene Melder wird sofort nacheinander aktualisiert.", "Every detector found is updated immediately, one after another."),
+            UpdateMode::Selected => tr(
+                "Gefundene Melder werden nur gelistet. Erst wenn das Kästchen vor einem Melder markiert ist, wird er aktualisiert – in der Reihenfolge der Markierung.",
+                "Detectors found are only listed. A detector is updated once the box in front of it is ticked – in the order of ticking.",
+            ),
+            UpdateMode::Manual => tr(
+                "Gefundene Melder werden gelistet. Jeder hat einen eigenen Update-Knopf; mehrere Klicks werden in der Reihenfolge der Klicks abgearbeitet.",
+                "Detectors found are listed. Each has its own Update button; several clicks are processed in the order of the clicks.",
+            ),
         }
     }
     fn key(self) -> &'static str {
@@ -205,12 +212,12 @@ pub enum Status {
 impl Status {
     fn text(&self) -> String {
         match self {
-            Status::Found => "Gefunden".into(),
-            Status::Waiting => "Wartet".into(),
+            Status::Found => tr("Gefunden", "Found").into(),
+            Status::Waiting => tr("Wartet", "Waiting").into(),
             Status::Running(p, s) => format!("{s} {:.0} %", p * 100.0),
-            Status::Done => "Aktualisiert".into(),
-            Status::UpToDate => "Bereits aktuell".into(),
-            Status::Failed(m) => format!("Fehler: {m}"),
+            Status::Done => tr("Aktualisiert", "Updated").into(),
+            Status::UpToDate => tr("Bereits aktuell", "Already up to date").into(),
+            Status::Failed(m) => trf!("Fehler: {m}", "Error: {m}"),
         }
     }
     fn color(&self) -> Color32 {
@@ -363,7 +370,7 @@ impl FwUpdate {
             let crashed = crate::crash::take();
             if !crashed.is_empty() {
                 for l in &crashed {
-                    s.log_line(&format!("Interner Fehler beim letzten Mal: {l}"));
+                    s.log_line(&trf!("Interner Fehler beim letzten Mal: {l}", "Internal error last time: {l}"));
                 }
                 s.crash_note = true;
             }
@@ -441,7 +448,7 @@ impl FwUpdate {
     pub fn import(&mut self, src: &std::path::Path) {
         let name = src.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
         if !name.to_ascii_lowercase().ends_with(".zip") {
-            self.msg = Some(("Bitte das Firmware-Paket (.zip) wählen.".into(), false));
+            self.msg = Some((tr("Bitte das Firmware-Paket (.zip) wählen.", "Please choose the firmware package (.zip).").into(), false));
             return;
         }
         let _ = std::fs::create_dir_all(firmware_dir());
@@ -449,9 +456,9 @@ impl FwUpdate {
             Ok(_) => {
                 self.reload();
                 let ok = BundleVersions::parse(&name).is_some();
-                self.msg = Some(if ok { (format!("{name} gespeichert – auch ohne Internet verfügbar."), true) } else { (format!("{name} gespeichert, aber der Name enthält keine Versionsangaben."), false) });
+                self.msg = Some(if ok { (trf!("{name} gespeichert – auch ohne Internet verfügbar.", "{name} saved – also available without internet."), true) } else { (trf!("{name} gespeichert, aber der Name enthält keine Versionsangaben.", "{name} saved, but the name contains no version information."), false) });
             }
-            Err(e) => self.msg = Some((format!("Kopieren fehlgeschlagen: {e}"), false)),
+            Err(e) => self.msg = Some((trf!("Kopieren fehlgeschlagen: {e}", "Copy failed: {e}"), false)),
         }
     }
 
@@ -543,7 +550,7 @@ impl FwUpdate {
             match r {
                 Ok(dir) => {
                     self.reload();
-                    self.msg = Some((format!("Firmware-Paket geladen: {}", dir.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()), true));
+                    self.msg = Some((trf!("Firmware-Paket geladen: {}", "Firmware package downloaded: {}", dir.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()), true));
                 }
                 Err(e) => self.msg = Some((e, false)),
             }
@@ -661,7 +668,7 @@ impl FwUpdate {
         if let Some(k) = self.entries.iter().position(|e| matches!(e.status, Status::Running(..))) {
             if self.entries[k].demo {
                 let t = ((now - self.entries[k].started_at) / DEMO_UPDATE_S) as f32;
-                let step = if t < 0.08 { "Bootloader starten" } else if t < 0.9 { "Anwendung übertragen" } else { "Einstellungen wiederherstellen" };
+                let step = if t < 0.08 { tr("Bootloader starten", "Starting bootloader") } else if t < 0.9 { tr("Anwendung übertragen", "Transferring application") } else { tr("Einstellungen wiederherstellen", "Restoring settings") };
                 if t >= 1.0 {
                     let v = self.target(self.entries[k].kind, true).unwrap_or_default();
                     let rename = self.rename;
@@ -680,7 +687,7 @@ impl FwUpdate {
                             e.renamed = n;
                         }
                     }
-                    let line = format!("{} {}: Demo-Update fertig, Anwendung jetzt {}", e.mac, e.name, niko::show_version(&v));
+                    let line = trf!("{} {}: Demo-Update fertig, Anwendung jetzt {}", "{} {}: Demo update done, application now {}", e.mac, e.name, niko::show_version(&v));
                     self.dirty_list = true;
                     self.log_line(&line);
                 } else {
@@ -698,11 +705,11 @@ impl FwUpdate {
     fn start(&mut self, k: usize, now: f64) {
         let demo = self.entries[k].demo;
         if !demo && self.entries[k].kind.is_none() {
-            self.entries[k].status = Status::Failed(if self.entries[k].boot { "Melder-Typ wählen".into() } else { "Melder-Typ unbekannt".into() });
+            self.entries[k].status = Status::Failed(if self.entries[k].boot { tr("Melder-Typ wählen", "Choose detector type").into() } else { tr("Melder-Typ unbekannt", "Detector type unknown").into() });
             return;
         }
         let Some(target) = self.target(self.entries[k].kind, demo) else {
-            self.entries[k].status = Status::Failed("kein Firmware-Paket gewählt".into());
+            self.entries[k].status = Status::Failed(tr("kein Firmware-Paket gewählt", "no firmware package chosen").into());
             return;
         };
         if demo {
@@ -710,9 +717,9 @@ impl FwUpdate {
                 self.entries[k].status = Status::UpToDate;
                 self.entries[k].fw_after = self.entries[k].fw_before.clone();
             } else {
-                self.entries[k].status = Status::Running(0.0, "Bootloader starten".into());
+                self.entries[k].status = Status::Running(0.0, tr("Bootloader starten", "Starting bootloader").into());
                 self.entries[k].started_at = now;
-                let line = format!("{} {}: Demo-Update gestartet", self.entries[k].mac, self.entries[k].name);
+                let line = trf!("{} {}: Demo-Update gestartet", "{} {}: Demo update started", self.entries[k].mac, self.entries[k].name);
                 self.log_line(&line);
             }
             return;
@@ -721,7 +728,7 @@ impl FwUpdate {
             match crate::detble::pin_number(&self.pin) {
                 Some(p) => Some(p),
                 None => {
-                    self.entries[k].status = Status::Failed("PIN-geschützt – PIN eintragen".into());
+                    self.entries[k].status = Status::Failed(tr("PIN-geschützt – PIN eintragen", "PIN protected – enter the PIN").into());
                     return;
                 }
             }
@@ -741,13 +748,13 @@ impl FwUpdate {
                     return;
                 }
                 None => {
-                    self.entries[k].status = Status::Failed("kein Firmware-Paket gewählt".into());
+                    self.entries[k].status = Status::Failed(tr("kein Firmware-Paket gewählt", "no firmware package chosen").into());
                     return;
                 }
             },
         };
         let (Some(id), Some(kind)) = (self.entries[k].id.clone(), self.entries[k].kind) else {
-            self.entries[k].status = Status::Failed("Melder nicht in Reichweite".into());
+            self.entries[k].status = Status::Failed(tr("Melder nicht in Reichweite", "Detector out of range").into());
             return;
         };
         let e = &self.entries[k];
@@ -760,10 +767,10 @@ impl FwUpdate {
         }
         // a detector found only in the bootloader has no name of its own to build on
         let rename = (self.rename && e.name != "Niko Boot").then(|| Self::new_name(&self.pattern, &e.name, &niko::show_version(&target), &e.mac));
-        let line = format!("{} {}: Update gestartet ({}, Paket {})", e.mac, e.name, kind.label(), self.active.and_then(|a| self.bundles.get(a)).map(|b| b.name.as_str()).unwrap_or("?"));
+        let line = trf!("{} {}: Update gestartet ({}, Paket {})", "{} {}: Update started ({}, package {})", e.mac, e.name, kind.label(), self.active.and_then(|a| self.bundles.get(a)).map(|b| b.name.as_str()).unwrap_or("?"));
         self.requests.push(crate::ble::Cmd::FwUpdate(FwJob { id, mac: e.mac.clone(), kind, short_id: e.short_id, pin, images, rename }));
         self.log_line(&line);
-        self.entries[k].status = Status::Running(0.0, "Verbinden".into());
+        self.entries[k].status = Status::Running(0.0, tr("Verbinden", "Connecting").into());
         self.entries[k].started_at = now;
     }
 
@@ -859,7 +866,7 @@ impl FwUpdate {
                 "aktualisiert" => Status::Done,
                 "bereits aktuell" => Status::UpToDate,
                 "fehler" => Status::Failed(f[6].clone()),
-                _ => Status::Failed("unterbrochen".into()),
+                _ => Status::Failed(tr("unterbrochen", "interrupted").into()),
             };
             let unshow = |s: &str| s.replace('.', "");
             self.entries.push(Entry {
@@ -894,22 +901,22 @@ impl FwUpdate {
         if self.auto || self.download.is_some() {
             ui.ctx().request_repaint();
         }
-        ui.label(title("Firmware-Update", title_size(ui, 30.0)));
+        ui.label(title(tr("Firmware-Update", "Firmware update"), title_size(ui, 30.0)));
         ui.add_space(4.0);
-        ui.label(RichText::new("Firmware einmal online laden und danach ohne Internet auf beliebig viele Melder übertragen.").size(if compact(ui) { 15.0 } else { 18.0 }));
+        ui.label(RichText::new(tr("Firmware einmal online laden und danach ohne Internet auf beliebig viele Melder übertragen.", "Download the firmware once online, then transfer it to any number of detectors without internet.")).size(if compact(ui) { 15.0 } else { 18.0 }));
         ui.add_space(12.0);
         if self.crash_note {
             egui::Frame::new().fill(CORAL.gamma_multiply(0.12)).stroke(egui::Stroke::new(1.0_f32, CORAL)).corner_radius(12.0).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.label(RichText::new("Detector+ wurde beim letzten Mal durch einen internen Fehler unterbrochen.").strong().color(CORAL));
-                ui.label("Was passiert ist, steht im Update-Protokoll unter der Melder-Liste – bitte mit „Kopieren“ weitergeben.");
+                ui.label(RichText::new(tr("Detector+ wurde beim letzten Mal durch einen internen Fehler unterbrochen.", "Detector+ was interrupted by an internal error last time.")).strong().color(CORAL));
+                ui.label(tr("Was passiert ist, steht im Update-Protokoll unter der Melder-Liste – bitte mit „Kopieren“ weitergeben.", "What happened is in the update log below the detector list – please pass it on using “Copy”."));
                 ui.horizontal_wrapped(|ui| {
-                    if ui.button("Protokoll kopieren").clicked() {
+                    if ui.button(tr("Protokoll kopieren", "Copy log")).clicked() {
                         crate::clip::copy(ui.ctx(), self.log.join("\n"));
                         self.copied_at = ui.input(|i| i.time);
                     }
                     self.copied_mark(ui);
-                    if ui.button("Ausblenden").clicked() {
+                    if ui.button(tr("Ausblenden", "Hide")).clicked() {
                         self.crash_note = false;
                     }
                 });
@@ -949,33 +956,33 @@ impl FwUpdate {
         let ctx = ui.ctx().clone();
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new("Gespeicherte Firmware").size(18.0).strong());
+            ui.label(RichText::new(tr("Gespeicherte Firmware", "Stored firmware")).size(18.0).strong());
             ui.horizontal_wrapped(|ui| {
                 let busy = self.download.is_some();
-                if ui.add_enabled(!busy, pill(if busy { "Lädt…" } else { "Neueste Firmware laden" }).min_size(vec2(200.0, 36.0))).clicked() {
+                if ui.add_enabled(!busy, pill(if busy { tr("Lädt…", "Loading…") } else { tr("Neueste Firmware laden", "Download latest firmware") }).min_size(vec2(200.0, 36.0))).clicked() {
                     self.download = Some(crate::cloud::Task::spawn(&ctx, || crate::cloud::download_firmware(&firmware_dir())));
-                    self.msg = Some(("Firmware wird vom Niko-Portal geladen…".into(), true));
+                    self.msg = Some((tr("Firmware wird vom Niko-Portal geladen…", "Downloading firmware from the Niko portal…").into(), true));
                 }
                 if busy {
                     ui.spinner();
                 }
-                if ui.button("Paket hinzufügen…").clicked() {
-                    if let Some(p) = crate::files::pick(None, "Firmware-Paket", &["zip"]) {
+                if ui.button(tr("Paket hinzufügen…", "Add package…")).clicked() {
+                    if let Some(p) = crate::files::pick(None, tr("Firmware-Paket", "Firmware package"), &["zip"]) {
                         self.import(&p);
                     }
                 }
-                if ui.button("Ordner öffnen").clicked() {
+                if ui.button(tr("Ordner öffnen", "Open folder")).clicked() {
                     let _ = std::fs::create_dir_all(firmware_dir());
                     crate::cloud::open_url(&firmware_dir().to_string_lossy());
                 }
             });
-            ui.label(RichText::new("Das Paket enthält die Firmware für alle Bluetooth®-Melder. Es bleibt im Programmordner gespeichert und ist danach ohne Internet nutzbar.").color(MUTED()));
+            ui.label(RichText::new(tr("Das Paket enthält die Firmware für alle Bluetooth®-Melder. Es bleibt im Programmordner gespeichert und ist danach ohne Internet nutzbar.", "The package contains the firmware for all Bluetooth® detectors. It stays stored in the program folder and can then be used without internet.")).color(MUTED()));
             if let Some((m, ok)) = &self.msg {
                 ui.label(RichText::new(m).color(if *ok { GREEN } else { CORAL }));
             }
             ui.add_space(4.0);
             if self.bundles.is_empty() {
-                ui.label(RichText::new("Noch kein Firmware-Paket gespeichert.").color(MUTED()));
+                ui.label(RichText::new(tr("Noch kein Firmware-Paket gespeichert.", "No firmware package stored yet.")).color(MUTED()));
             }
             let mut remove = None;
             for (k, b) in self.bundles.iter().enumerate() {
@@ -987,9 +994,9 @@ impl FwUpdate {
                     });
                     ui.label(RichText::new(&b.name).strong());
                     let ok = b.images.iter().filter(|i| i.1.is_ok()).count();
-                    ui.label(RichText::new(format!("{ok} von {} Dateien in Ordnung", b.images.len())).color(if ok == b.images.len() && ok > 0 { MUTED() } else { CORAL }));
+                    ui.label(RichText::new(trf!("{ok} von {} Dateien in Ordnung", "{ok} of {} files OK", b.images.len())).color(if ok == b.images.len() && ok > 0 { MUTED() } else { CORAL }));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.small_button("Entfernen").clicked() {
+                        if ui.small_button(tr("Entfernen", "Remove")).clicked() {
                             remove = Some(k);
                         }
                     });
@@ -997,8 +1004,9 @@ impl FwUpdate {
                 if let Some(v) = &b.versions {
                     let s = niko::show_version;
                     ui.label(
-                        RichText::new(format!(
+                        RichText::new(trf!(
                             "230 V {} · Nebenmelder/GLT {} · DALI-2 Standard {} (Aktor {}) · DALI-2 Komfort {} (Aktor {}) · Bootloader {}",
+                            "230 V {} · Secondary detector/BMS {} · DALI-2 Standard {} (actor {}) · DALI-2 Comfort {} (actor {}) · Bootloader {}",
                             s(&v.s230),
                             s(&v.slave_bms),
                             s(&v.dali_std),
@@ -1023,10 +1031,10 @@ impl FwUpdate {
     fn auto_card(&mut self, ui: &mut egui::Ui, now: f64) {
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new("Alle Melder in der Umgebung aktualisieren").size(18.0).strong());
-            ui.label(RichText::new("Während der Suche kommt jeder gefundene Melder in die Liste. Aktualisiert wird immer nur einer zur Zeit; seine Einstellungen werden danach wiederhergestellt.").color(MUTED()));
+            ui.label(RichText::new(tr("Alle Melder in der Umgebung aktualisieren", "Update all detectors nearby")).size(18.0).strong());
+            ui.label(RichText::new(tr("Während der Suche kommt jeder gefundene Melder in die Liste. Aktualisiert wird immer nur einer zur Zeit; seine Einstellungen werden danach wiederhergestellt.", "While searching, every detector found is added to the list. Only one is updated at a time; its settings are restored afterwards.")).color(MUTED()));
             ui.add_space(6.0);
-            ui.label(RichText::new("Update-Modus").strong());
+            ui.label(RichText::new(tr("Update-Modus", "Update mode")).strong());
             let mut m = self.mode;
             ui.horizontal_wrapped(|ui| {
                 for o in [UpdateMode::All, UpdateMode::Selected, UpdateMode::Manual] {
@@ -1040,35 +1048,35 @@ impl FwUpdate {
             ui.label(RichText::new(self.mode.hint()).color(MUTED()));
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
-                ui.label("Melder:");
+                ui.label(tr("Melder:", "Detectors:"));
                 ui.add_enabled_ui(!self.auto, |ui| {
-                    ui.selectable_value(&mut self.demo, true, "Demo-Melder");
-                    ui.selectable_value(&mut self.demo, false, "Echte Melder");
+                    ui.selectable_value(&mut self.demo, true, tr("Demo-Melder", "Demo detectors"));
+                    ui.selectable_value(&mut self.demo, false, tr("Echte Melder", "Real detectors"));
                 });
                 if !self.demo {
                     ui.add_space(20.0);
-                    ui.label("PIN für geschützte Melder:");
+                    ui.label(tr("PIN für geschützte Melder:", "PIN for protected detectors:"));
                     ui.add(egui::TextEdit::singleline(&mut self.pin).password(true).desired_width(70.0));
                     self.pin.retain(|c| c.is_ascii_digit());
                     self.pin.truncate(4);
                 }
             });
             ui.horizontal_wrapped(|ui| {
-                ui.checkbox(&mut self.rename, "Nach dem Update umbenennen");
+                ui.checkbox(&mut self.rename, tr("Nach dem Update umbenennen", "Rename after the update"));
                 ui.add_enabled(self.rename, egui::TextEdit::singleline(&mut self.pattern).desired_width(180.0));
             });
             let v = self.target(Some(Kind::Master230), true).unwrap_or_default();
-            ui.label(RichText::new(format!("z. B. „{}“ · {{name}}, {{version}}, {{mac}} · höchstens {} Zeichen", Self::new_name(&self.pattern, "353-601221", &niko::show_version(&v), "10:B9:F7:33:6F:22"), NAME_MAX)).color(MUTED()));
+            ui.label(RichText::new(trf!("z. B. „{}“ · {{name}}, {{version}}, {{mac}} · höchstens {} Zeichen", "e.g. “{}” · {{name}}, {{version}}, {{mac}} · at most {} characters", Self::new_name(&self.pattern, "353-601221", &niko::show_version(&v), "10:B9:F7:33:6F:22"), NAME_MAX)).color(MUTED()));
             ui.add_space(6.0);
             let label = match (self.auto, self.mode) {
-                (true, UpdateMode::All) => "Automatisches Update beenden",
-                (false, UpdateMode::All) => "Automatisches Update starten",
-                (true, _) => "Suche beenden",
-                (false, _) => "Melder suchen",
+                (true, UpdateMode::All) => tr("Automatisches Update beenden", "Stop automatic update"),
+                (false, UpdateMode::All) => tr("Automatisches Update starten", "Start automatic update"),
+                (true, _) => tr("Suche beenden", "Stop search"),
+                (false, _) => tr("Melder suchen", "Search detectors"),
             };
             let can = self.auto || self.demo || self.versions().is_some();
             if self.demo && self.versions().is_none() {
-                ui.label(RichText::new(format!("Demo: ohne Firmware-Paket wird eine eingebaute Demo-Version {} verwendet.", niko::show_version(DEMO_FW_VERSION))).color(MUTED()));
+                ui.label(RichText::new(trf!("Demo: ohne Firmware-Paket wird eine eingebaute Demo-Version {} verwendet.", "Demo: without a firmware package, a built-in demo version {} is used.", niko::show_version(DEMO_FW_VERSION))).color(MUTED()));
             }
             if ui.add_enabled(can, pill(label).min_size(vec2(ui.available_width().min(320.0), 46.0))).clicked() {
                 self.auto = !self.auto;
@@ -1078,16 +1086,16 @@ impl FwUpdate {
                 }
             }
             if !can {
-                ui.label(RichText::new("Lade zuerst ein Firmware-Paket.").color(MUTED()));
+                ui.label(RichText::new(tr("Lade zuerst ein Firmware-Paket.", "Load a firmware package first.")).color(MUTED()));
             }
             if self.auto {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label(if self.demo { "Suche Demo-Melder…" } else { "Suche Melder in der Umgebung…" });
+                    ui.label(if self.demo { tr("Suche Demo-Melder…", "Searching for demo detectors…") } else { tr("Suche Melder in der Umgebung…", "Searching for detectors nearby…") });
                 });
             }
             if self.transferring() {
-                ui.label(RichText::new("☀ Der Bildschirm bleibt an, bis die Übertragung fertig ist.").color(AMBER_TEXT()));
+                ui.label(RichText::new(tr("☀ Der Bildschirm bleibt an, bis die Übertragung fertig ist.", "☀ The screen stays on until the transfer is finished.")).color(AMBER_TEXT()));
             }
         });
     }
@@ -1098,38 +1106,38 @@ impl FwUpdate {
             let done = self.entries.iter().filter(|e| e.status == Status::Done).count();
             let failed = self.entries.iter().filter(|e| matches!(e.status, Status::Failed(_))).count();
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("Melder-Liste").size(18.0).strong());
+                ui.label(RichText::new(tr("Melder-Liste", "Detector list")).size(18.0).strong());
                 let boot = self.entries.iter().filter(|e| e.boot).count();
-                let extra = if boot > 0 { format!(" · {boot} im Bootloader") } else { String::new() };
-                ui.label(RichText::new(format!("{} Melder · {} aktualisiert · {} Fehler{extra}", self.entries.len(), done, failed)).color(MUTED()));
+                let extra = if boot > 0 { trf!(" · {boot} im Bootloader", " · {boot} in bootloader") } else { String::new() };
+                ui.label(RichText::new(trf!("{} Melder · {} aktualisiert · {} Fehler{extra}", "{} detectors · {} updated · {} errors{extra}", self.entries.len(), done, failed)).color(MUTED()));
             });
             if self.mode != UpdateMode::All && self.entries.iter().any(|e| e.status == Status::Found) {
-                ui.label(RichText::new(if self.mode == UpdateMode::Selected { "Kästchen markieren = Melder aktualisieren." } else { "„Update“ drücken = Melder einreihen; die Reihenfolge der Klicks gilt." }).color(AMBER_TEXT()));
+                ui.label(RichText::new(if self.mode == UpdateMode::Selected { tr("Kästchen markieren = Melder aktualisieren.", "Tick the box = update the detector.") } else { tr("„Update“ drücken = Melder einreihen; die Reihenfolge der Klicks gilt.", "Press “Update” = queue the detector; the order of clicks applies.") }).color(AMBER_TEXT()));
             }
             ui.horizontal_wrapped(|ui| {
                 {
                     let running = self.entries.iter().any(|e| matches!(e.status, Status::Running(..)));
-                    if ui.add_enabled(!self.auto && !running, egui::Button::new("Liste leeren")).clicked() {
+                    if ui.add_enabled(!self.auto && !running, egui::Button::new(tr("Liste leeren", "Clear list"))).clicked() {
                         self.entries.clear();
                         self.queue.clear();
                         self.dirty_list = true;
                     }
-                    if ui.button("Exportieren (CSV)…").clicked() {
+                    if ui.button(tr("Exportieren (CSV)…", "Export (CSV)…")).clicked() {
                         if let Some(p) = crate::files::save("melder-firmware.csv", "CSV", &["csv"]) {
                             self.msg = Some(match std::fs::write(&p, self.csv()) {
-                                Ok(()) => (format!("Liste exportiert: {}", p.display()), true),
-                                Err(e) => (format!("Export fehlgeschlagen: {e}"), false),
+                                Ok(()) => (trf!("Liste exportiert: {}", "List exported: {}", p.display()), true),
+                                Err(e) => (trf!("Export fehlgeschlagen: {e}", "Export failed: {e}"), false),
                             });
                         }
                     }
-                    if failed > 0 && ui.button("Fehler erneut versuchen").clicked() {
+                    if failed > 0 && ui.button(tr("Fehler erneut versuchen", "Retry errors")).clicked() {
                         let macs: Vec<String> = self.entries.iter().filter(|e| matches!(e.status, Status::Failed(_))).map(|e| e.mac.clone()).collect();
                         for m in macs {
                             self.enqueue(&m);
                         }
                     }
                     let open = self.entries.iter().filter(|e| e.status == Status::Found).count();
-                    if self.mode != UpdateMode::All && open > 0 && ui.button(if self.mode == UpdateMode::Selected { "Alle markieren" } else { "Alle einreihen" }).clicked() {
+                    if self.mode != UpdateMode::All && open > 0 && ui.button(if self.mode == UpdateMode::Selected { tr("Alle markieren", "Tick all") } else { tr("Alle einreihen", "Queue all") }).clicked() {
                         let macs: Vec<String> = self.entries.iter().filter(|e| e.status == Status::Found).map(|e| e.mac.clone()).collect();
                         for m in macs {
                             self.enqueue(&m);
@@ -1139,7 +1147,7 @@ impl FwUpdate {
             });
             ui.add_space(4.0);
             if self.entries.is_empty() {
-                ui.label(RichText::new("Noch keine Melder in der Liste.").color(MUTED()));
+                ui.label(RichText::new(tr("Noch keine Melder in der Liste.", "No detectors in the list yet.")).color(MUTED()));
                 self.log_ui(ui);
                 return;
             }
@@ -1154,7 +1162,7 @@ impl FwUpdate {
                         self.pick_cell(ui, e, &mut add, &mut remove);
                         ui.vertical(|ui| {
                             ui.label(RichText::new(if e.renamed.is_empty() { e.name.clone() } else { format!("{} → {}", e.name, e.renamed) }).strong());
-                            ui.label(RichText::new(format!("{} · {}", e.model, e.mac)).small().color(MUTED()));
+                            ui.label(RichText::new(format!("{} · {}", model_text(&e.model), e.mac)).small().color(MUTED()));
                             if !e.fw_before.is_empty() || !e.fw_after.is_empty() {
                                 ui.label(RichText::new(format!("Firmware {} → {}", niko::show_version(&e.fw_before), niko::show_version(&e.fw_after))).small().color(MUTED()));
                             }
@@ -1165,7 +1173,7 @@ impl FwUpdate {
                 }
             } else {
                 egui::Grid::new("fwlist").striped(true).num_columns(8).spacing([18.0, 6.0]).min_col_width(40.0).show(ui, |ui| {
-                    for h in [self.mode_column(), "MAC-Adresse", "Name", "Typ", "Firmware vorher", "Firmware nachher", "Status", "Zeit"] {
+                    for h in [self.mode_column(), tr("MAC-Adresse", "MAC address"), "Name", tr("Typ", "Type"), tr("Firmware vorher", "Firmware before"), tr("Firmware nachher", "Firmware after"), "Status", tr("Zeit", "Time")] {
                         ui.label(RichText::new(h).strong());
                     }
                     ui.end_row();
@@ -1177,7 +1185,7 @@ impl FwUpdate {
                         } else {
                             ui.label(format!("{} → {}", e.name, e.renamed));
                         }
-                        ui.label(&e.model);
+                        ui.label(model_text(&e.model));
                         ui.label(niko::show_version(&e.fw_before));
                         ui.label(niko::show_version(&e.fw_after));
                         Self::status_cell(ui, e, 220.0, &mut set_kind);
@@ -1210,7 +1218,7 @@ impl FwUpdate {
     fn copied_mark(&self, ui: &mut egui::Ui) {
         let since = ui.input(|i| i.time) - self.copied_at;
         if (0.0..3.0).contains(&since) {
-            ui.label(RichText::new("✔ Kopiert").color(GREEN).strong());
+            ui.label(RichText::new(tr("✔ Kopiert", "✔ Copied")).color(GREEN).strong());
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
         }
     }
@@ -1222,17 +1230,21 @@ impl FwUpdate {
             return;
         }
         ui.add_space(6.0);
-        egui::CollapsingHeader::new(RichText::new(format!("Update-Protokoll ({} Einträge)", self.log.len())).strong()).id_salt("fw_log").default_open(self.crash_note).show(ui, |ui| {
+        egui::CollapsingHeader::new(RichText::new(match (self.log.len(), crate::i18n::en()) {
+            (1, false) => "Update-Protokoll (1 Eintrag)".to_string(),
+            (1, true) => "Update log (1 entry)".to_string(),
+            (n, _) => trf!("Update-Protokoll ({} Einträge)", "Update log ({} entries)", n),
+        }).strong()).id_salt("fw_log").default_open(self.crash_note).show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
-                if ui.button("Kopieren").clicked() {
+                if ui.button(tr("Kopieren", "Copy")).clicked() {
                     crate::clip::copy(ui.ctx(), self.log.join("\n"));
                     self.copied_at = ui.input(|i| i.time);
                 }
                 self.copied_mark(ui);
-                if !cfg!(target_os = "android") && self.save_list && ui.button("Datei öffnen").clicked() {
+                if !cfg!(target_os = "android") && self.save_list && ui.button(tr("Datei öffnen", "Open file")).clicked() {
                     crate::cloud::open_url(&log_file().to_string_lossy());
                 }
-                if ui.button("Leeren").clicked() {
+                if ui.button(tr("Leeren", "Clear")).clicked() {
                     self.log.clear();
                     if self.save_list {
                         let _ = std::fs::write(log_file(), "");
@@ -1241,7 +1253,8 @@ impl FwUpdate {
             });
             egui::ScrollArea::vertical().id_salt("fw_log_scroll").max_height(220.0).stick_to_bottom(true).show(ui, |ui| {
                 for l in self.log.iter().rev().take(60).collect::<Vec<_>>().into_iter().rev() {
-                    let bad = l.contains("Fehler") || l.contains("abgebrochen") || l.contains("fehlgeschlagen");
+                    let low = l.to_lowercase();
+                    let bad = ["fehler", "abgebrochen", "fehlgeschlagen", "error", "aborted", "failed"].iter().any(|w| low.contains(w));
                     ui.label(RichText::new(l).small().monospace().color(if bad { CORAL } else { MUTED() }));
                 }
             });
@@ -1250,8 +1263,8 @@ impl FwUpdate {
 
     fn mode_column(&self) -> &'static str {
         match self.mode {
-            UpdateMode::All => "Nr.",
-            UpdateMode::Selected => "Auswahl",
+            UpdateMode::All => tr("Nr.", "No."),
+            UpdateMode::Selected => tr("Auswahl", "Select"),
             UpdateMode::Manual => "Update",
         }
     }
@@ -1266,15 +1279,15 @@ impl FwUpdate {
             return;
         }
         ui.vertical(|ui| {
-            ui.label(RichText::new("⚠ Hängt im Bootloader – Update war abgebrochen").color(CORAL).strong());
+            ui.label(RichText::new(tr("⚠ Hängt im Bootloader – Update war abgebrochen", "⚠ Stuck in the bootloader – update was aborted")).color(CORAL).strong());
             if matches!(e.status, Status::Failed(_)) {
                 ui.label(RichText::new(e.status.text()).color(e.status.color()));
             }
             // the bootloader does not tell the kind: the person picks it
             let mut k = e.kind;
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("Typ:").color(MUTED()));
-                egui::ComboBox::from_id_salt(("bootkind", &e.mac)).selected_text(k.map(|k| k.label()).unwrap_or("bitte wählen")).show_ui(ui, |ui| {
+                ui.label(RichText::new(tr("Typ:", "Type:")).color(MUTED()));
+                egui::ComboBox::from_id_salt(("bootkind", &e.mac)).selected_text(k.map(|k| k.label()).unwrap_or(tr("bitte wählen", "please choose"))).show_ui(ui, |ui| {
                     for o in BOOT_KINDS {
                         ui.selectable_value(&mut k, Some(o), o.label());
                     }
@@ -1285,7 +1298,7 @@ impl FwUpdate {
                     set_kind.push((e.mac.clone(), k));
                 }
             }
-            ui.label(RichText::new(if e.kind.is_some() { "Erneut aktualisieren, dann startet der Melder wieder normal." } else { "Typ wie auf dem Melder angegeben wählen, dann aktualisieren." }).small().color(MUTED()));
+            ui.label(RichText::new(if e.kind.is_some() { tr("Erneut aktualisieren, dann startet der Melder wieder normal.", "Update again, then the detector starts normally again.") } else { tr("Typ wie auf dem Melder angegeben wählen, dann aktualisieren.", "Choose the type as printed on the detector, then update.") }).small().color(MUTED()));
         });
     }
 
@@ -1313,13 +1326,13 @@ impl FwUpdate {
                     } else {
                         p.rect_stroke(b, 4.0, egui::Stroke::new(1.6_f32, edge), egui::StrokeKind::Inside);
                     }
-                    if resp.on_hover_text("Markieren = aktualisieren").clicked() {
+                    if resp.on_hover_text(tr("Markieren = aktualisieren", "Tick = update")).clicked() {
                         if pos.is_some() { remove.push(e.mac.clone()) } else { add.push(e.mac.clone()) }
                     }
                 }
                 UpdateMode::Manual => {
                     if pos.is_some() {
-                        if ui.small_button("Abbrechen").clicked() {
+                        if ui.small_button(tr("Abbrechen", "Cancel")).clicked() {
                             remove.push(e.mac.clone());
                         }
                     } else if ui.add_enabled(can_pick, egui::Button::new(RichText::new("Update").strong().color(ON_AMBER)).fill(AMBER).corner_radius(12.0)).clicked() {
@@ -1333,6 +1346,11 @@ impl FwUpdate {
             }
         });
     }
+}
+
+/// The type column of a detector that is only known as "Niko Boot".
+fn model_text(m: &str) -> &str {
+    if m == BOOT_MODEL { tr("Im Bootloader", "In bootloader") } else { m }
 }
 
 /// Seconds a simulated demo update takes.

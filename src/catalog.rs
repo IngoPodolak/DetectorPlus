@@ -3,10 +3,21 @@
 // short name, kind (UniqueSensorTypeConverter), channels, range, mounting.
 
 use crate::detector::{Kind, Model};
+use crate::i18n::tr;
 
 const BOX: &str = "Unterputzdose";
 const FLUSH: &str = "Unterputz";
 const SURF: &str = "Aufputz";
+
+/// Mounting type (`Model::mount`, German data) in the language shown.
+pub fn mount_text(m: &'static str) -> &'static str {
+    match m {
+        BOX => tr("Unterputzdose", "Flush-mount box"),
+        FLUSH => tr("Unterputz", "Flush-mounted"),
+        SURF => tr("Aufputz", "Surface-mounted"),
+        other => other,
+    }
+}
 
 /// (ShortId, article, short, kind, channels, range m, mount, motion)
 const TABLE: [(u8, &str, &str, Kind, u8, u32, &str, bool); 49] = {

@@ -3,6 +3,7 @@
 
 #![allow(dead_code)] // complete tables from the original, not every entry has a button
 
+use crate::i18n::tr;
 use uuid::Uuid;
 
 /// Service of the Bluetooth detectors (NikoBleLibrary.NikoBleDevice::.cctor).
@@ -145,9 +146,9 @@ impl IrLux {
     }
     pub fn label(self) -> String {
         match self {
-            IrLux::NoChange => "Nicht ändern".into(),
-            IrLux::NoLux => "Ohne Lichtmessung".into(),
-            IrLux::Learn => "Luxwert einlernen".into(),
+            IrLux::NoChange => tr("Nicht ändern", "Don't change").into(),
+            IrLux::NoLux => tr("Ohne Lichtmessung", "No light measurement").into(),
+            IrLux::Learn => tr("Luxwert einlernen", "Learn lux level").into(),
             IrLux::Lux(l) => format!("{l} lx"),
         }
     }
@@ -177,8 +178,8 @@ impl IrTime {
     }
     pub fn label(self) -> String {
         match self {
-            IrTime::NoChange => "Nicht ändern".into(),
-            IrTime::Pulse => "Impuls".into(),
+            IrTime::NoChange => tr("Nicht ändern", "Don't change").into(),
+            IrTime::Pulse => tr("Impuls", "Pulse").into(),
             IrTime::Min(m) => format!("{m} min"),
         }
     }
@@ -197,8 +198,8 @@ impl IrSeries {
     pub fn name(self) -> &'static str {
         match self {
             IrSeries::S41400 => "41-400",
-            IrSeries::S41700One => "41-700 · 1 Kanal",
-            IrSeries::S41700Two => "41-700 · 2 Kanäle",
+            IrSeries::S41700One => tr("41-700 · 1 Kanal", "41-700 · 1 channel"),
+            IrSeries::S41700Two => tr("41-700 · 2 Kanäle", "41-700 · 2 channels"),
         }
     }
     pub fn channels(self) -> u8 {

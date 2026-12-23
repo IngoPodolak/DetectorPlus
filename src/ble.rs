@@ -4,6 +4,7 @@
 
 #![allow(dead_code)] // the full command/event set is kept for diagnostics
 
+use crate::i18n::tr;
 use btleplug::api::{Central, CentralEvent, CharPropFlags, Manager as _, Peripheral as _, ScanFilter, WriteType};
 use btleplug::platform::{Adapter, Manager, Peripheral, PeripheralId};
 use futures::StreamExt;
@@ -150,30 +151,30 @@ impl Ble {
                                         // connection (Android in particular): stop it first
                                         let _ = central.stop_scan().await;
                                         send(Event::Scanning(false));
-                                        det_send(DetEvent::Status("Verbinde…".into()));
+                                        det_send(DetEvent::Status(tr("Verbinde…", "Connecting…").into()));
                                         let r = async {
                                             let mut s = crate::detble::open(&central, &id).await?;
                                             if s.boot {
                                                 s.close().await;
-                                                return Err("Der Melder ist im Bootloader. Bitte zuerst ein Firmware-Update ausführen.".to_string());
+                                                return Err(tr("Der Melder ist im Bootloader. Bitte zuerst ein Firmware-Update ausführen.", "The detector is in the bootloader. Please run a firmware update first.").to_string());
                                             }
-                                            det_send(DetEvent::Status("Anmelden…".into()));
+                                            det_send(DetEvent::Status(tr("Anmelden…", "Logging in…").into()));
                                             if let Err(e) = s.login(pin).await {
                                                 // no answer: start the connection once more from scratch
                                                 s.close().await;
-                                                if e.contains("Falscher PIN") || e.contains("lehnt") {
+                                                if e.contains("Falscher PIN") || e.contains("lehnt") || e.contains("Wrong PIN") || e.contains("rejects") {
                                                     return Err(e);
                                                 }
                                                 tokio::time::sleep(std::time::Duration::from_millis(1200)).await;
-                                                det_send(DetEvent::Status("Neu verbinden…".into()));
+                                                det_send(DetEvent::Status(tr("Neu verbinden…", "Reconnecting…").into()));
                                                 s = crate::detble::open(&central, &id).await?;
-                                                det_send(DetEvent::Status("Anmelden…".into()));
+                                                det_send(DetEvent::Status(tr("Anmelden…", "Logging in…").into()));
                                                 if let Err(e) = s.login(pin).await {
                                                     s.close().await;
                                                     return Err(e);
                                                 }
                                             }
-                                            det_send(DetEvent::Status("Einstellungen lesen…".into()));
+                                            det_send(DetEvent::Status(tr("Einstellungen lesen…", "Reading settings…").into()));
                                             match s.read_all().await {
                                                 Ok(info) => Ok((s, info)),
                                                 Err(e) => {
@@ -195,7 +196,7 @@ impl Ble {
                                         use crate::detble::DetEvent;
                                         use crate::niko::*;
                                         let Some(s) = det.as_mut() else {
-                                            det_send(DetEvent::Result { op: "write".into(), ok: false, msg: "Kein Melder verbunden.".into(), data: Vec::new() });
+                                            det_send(DetEvent::Result { op: "write".into(), ok: false, msg: tr("Kein Melder verbunden.", "No detector connected.").into(), data: Vec::new() });
                                             continue;
                                         };
                                         let (op, r) = match cmd {
@@ -204,7 +205,7 @@ impl Ble {
                                             Cmd::DetLed(on) => ("led", s.request(T_LED_PING, &[2, on as u8], Some(T_LED_PING + 1)).await.map(|_| ())),
                                             Cmd::DetFactoryReset => ("reset", s.set(T_FACTORY_RESET, &[0]).await),
                                             Cmd::DetSetPin(Some(p)) => ("pin", { let mut v = vec![1]; v.extend_from_slice(&p.to_le_bytes()); s.set(T_SET_PIN, &v).await }),
-                                            Cmd::DetSetPin(None) => ("pin", s.request(T_CLEAR_PIN, &[], Some(T_CLEAR_PIN + 1)).await.and_then(|r| if r.first() == Some(&0) { Ok(()) } else { Err("PIN konnte nicht entfernt werden.".into()) })),
+                                            Cmd::DetSetPin(None) => ("pin", s.request(T_CLEAR_PIN, &[], Some(T_CLEAR_PIN + 1)).await.and_then(|r| if r.first() == Some(&0) { Ok(()) } else { Err(tr("PIN konnte nicht entfernt werden.", "Could not remove the PIN.").into()) })),
                                             _ => unreachable!(),
                                         };
                                         let refreshed = if op == "reset" || op == "config" {
@@ -232,7 +233,7 @@ impl Ble {
                                                 let prog = |t: &str, f: f32| det_send(DetEvent::Flow(FlowMsg::Progress { op: op2.clone(), text: t.to_string(), frac: f }));
                                                 crate::flows::run(s, flow, data, &prog).await
                                             }
-                                            None => Err("Kein Melder verbunden.".to_string()),
+                                            None => Err(tr("Kein Melder verbunden.", "No detector connected.").to_string()),
                                         };
                                         det_send(DetEvent::Flow(FlowMsg::Done { op, result }));
                                     }
@@ -253,7 +254,7 @@ impl Ble {
                                             // update (reported in the list), not the app
                                             if let Err(p) = std::panic::AssertUnwindSafe(run).catch_unwind().await {
                                                 let why = p.downcast_ref::<String>().cloned().or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default();
-                                                let msg = format!("Interner Fehler im Update: {why}");
+                                                let msg = trf!("Interner Fehler im Update: {why}", "Internal error in the update: {why}");
                                                 let _ = etx2.send(Event::Fw(crate::detble::FwEvent::Log { mac: mac.clone(), line: msg.clone() }));
                                                 let _ = etx2.send(Event::Fw(crate::detble::FwEvent::Done { mac, ok: false, msg, app_after: String::new(), renamed: None }));
                                                 rp2.request_repaint();
@@ -262,7 +263,7 @@ impl Ble {
                                     }
                                     Cmd::StartScan => match central.start_scan(ScanFilter::default()).await {
                                         Ok(()) => send(Event::Scanning(true)),
-                                        Err(e) => send(Event::Error(format!("Suche konnte nicht starten: {e}"))),
+                                        Err(e) => send(Event::Error(trf!("Suche konnte nicht starten: {e}", "Search could not start: {e}"))),
                                     },
                                     Cmd::StopScan => {
                                         let _ = central.stop_scan().await;
@@ -284,7 +285,7 @@ impl Ble {
                                                 write_char = w;
                                                 notif = stream;
                                             }
-                                            Err(e) => send(Event::Error(format!("Verbindung fehlgeschlagen: {e}"))),
+                                            Err(e) => send(Event::Error(trf!("Verbindung fehlgeschlagen: {e}", "Connection failed: {e}"))),
                                         }
                                     }
                                     Cmd::Disconnect => {
@@ -300,24 +301,24 @@ impl Ble {
                                             let wt = if c.properties.contains(CharPropFlags::WRITE) { WriteType::WithResponse } else { WriteType::WithoutResponse };
                                             match p.write(c, &bytes, wt).await {
                                                 Ok(()) => send(Event::Written(bytes.len())),
-                                                Err(e) => send(Event::Error(format!("Senden fehlgeschlagen: {e}"))),
+                                                Err(e) => send(Event::Error(trf!("Senden fehlgeschlagen: {e}", "Sending failed: {e}"))),
                                             }
                                         }
-                                        _ => send(Event::Error("Kein Adapter verbunden.".into())),
+                                        _ => send(Event::Error(tr("Kein Adapter verbunden.", "No adapter connected.").into())),
                                     },
                                     Cmd::WriteTo(u, bytes) => match (&connected, all_chars.iter().find(|c| c.uuid == u)) {
                                         (Some(p), Some(c)) => match p.write(c, &bytes, write_type(c)).await {
                                             Ok(()) => send(Event::Written(bytes.len())),
-                                            Err(e) => send(Event::Error(format!("Senden fehlgeschlagen: {e}"))),
+                                            Err(e) => send(Event::Error(trf!("Senden fehlgeschlagen: {e}", "Sending failed: {e}"))),
                                         },
-                                        (None, _) => send(Event::Error("Kein Adapter verbunden.".into())),
-                                        (_, None) => send(Event::Error(format!("Kanal {u} fehlt am Gerät."))),
+                                        (None, _) => send(Event::Error(tr("Kein Adapter verbunden.", "No adapter connected.").into())),
+                                        (_, None) => send(Event::Error(trf!("Kanal {u} fehlt am Gerät.", "Channel {u} is missing on the device."))),
                                     },
                                     Cmd::Read(u) => {
                                         if let (Some(p), Some(c)) = (&connected, all_chars.iter().find(|c| c.uuid == u)) {
                                             match p.read(c).await {
                                                 Ok(data) => send(Event::ReadValue { uuid: u, data }),
-                                                Err(e) => send(Event::Error(format!("Lesen fehlgeschlagen: {e}"))),
+                                                Err(e) => send(Event::Error(trf!("Lesen fehlgeschlagen: {e}", "Read failed: {e}"))),
                                             }
                                         }
                                     }
@@ -329,7 +330,7 @@ impl Ble {
                                             let rp = repaint2.clone();
                                             tokio::spawn(async move { run_sequence(p, chars, label, steps, etx, rp).await });
                                         }
-                                        None => send(Event::SeqDone { label, ok: false, msg: "Kein Adapter verbunden.".into() }),
+                                        None => send(Event::SeqDone { label, ok: false, msg: tr("Kein Adapter verbunden.", "No adapter connected.").into() }),
                                     },
                                 }
                             }
@@ -414,7 +415,7 @@ async fn run_sequence(
             Step::Wait(ms) => tokio::time::sleep(std::time::Duration::from_millis(ms)).await,
             Step::Write(u, data) => {
                 let Some(c) = chars.iter().find(|c| c.uuid == u) else {
-                    return fail(label, format!("Kanal {u} fehlt am Adapter."));
+                    return fail(label, trf!("Kanal {u} fehlt am Adapter.", "Channel {u} is missing on the adapter."));
                 };
                 // Each write has a 4 s timeout like Gateway.WriteDataAsync.
                 match tokio::time::timeout(std::time::Duration::from_millis(4000), p.write(c, &data, write_type(c))).await {
@@ -423,20 +424,20 @@ async fn run_sequence(
                         let _ = etx.send(Event::SeqProgress { label: label.clone(), done, total, sent: data });
                         repaint.request_repaint();
                     }
-                    Ok(Err(e)) => return fail(label, format!("Senden fehlgeschlagen: {e}")),
-                    Err(_) => return fail(label, "Zeitüberschreitung beim Senden (4 s)".into()),
+                    Ok(Err(e)) => return fail(label, trf!("Senden fehlgeschlagen: {e}", "Sending failed: {e}")),
+                    Err(_) => return fail(label, tr("Zeitüberschreitung beim Senden (4 s)", "Timeout while sending (4 s)").into()),
                 }
             }
         }
     }
-    let _ = etx.send(Event::SeqDone { label, ok: true, msg: format!("{done} Telegramme gesendet") });
+    let _ = etx.send(Event::SeqDone { label, ok: true, msg: trf!("{done} Telegramme gesendet", "{done} telegrams sent") });
     repaint.request_repaint();
 }
 
 async fn open_adapter() -> Result<(Adapter, String), String> {
-    let manager = Manager::new().await.map_err(|e| format!("Bluetooth nicht verfügbar: {e}"))?;
-    let adapters = manager.adapters().await.map_err(|e| format!("Bluetooth nicht verfügbar: {e}"))?;
-    let a = adapters.into_iter().next().ok_or_else(|| "Kein Bluetooth-Adapter in diesem PC gefunden.".to_string())?;
+    let manager = Manager::new().await.map_err(|e| trf!("Bluetooth nicht verfügbar: {e}", "Bluetooth not available: {e}"))?;
+    let adapters = manager.adapters().await.map_err(|e| trf!("Bluetooth nicht verfügbar: {e}", "Bluetooth not available: {e}"))?;
+    let a = adapters.into_iter().next().ok_or_else(|| tr("Kein Bluetooth-Adapter in diesem PC gefunden.", "No Bluetooth adapter found in this PC.").to_string())?;
     let info = a.adapter_info().await.unwrap_or_else(|_| "Bluetooth".into());
     Ok((a, info))
 }
@@ -452,10 +453,10 @@ type Conn = (
 
 async fn connect(central: &Adapter, id: &PeripheralId, preferred_service: Option<Uuid>) -> Result<Conn, String> {
     let p = central.peripheral(id).await.map_err(|e| e.to_string())?;
-    let name = p.properties().await.ok().flatten().and_then(|pr| pr.local_name).unwrap_or_else(|| "Gerät".into());
+    let name = p.properties().await.ok().flatten().and_then(|pr| pr.local_name).unwrap_or_else(|| tr("Gerät", "Device").into());
     tokio::time::timeout(std::time::Duration::from_secs(15), p.connect())
         .await
-        .map_err(|_| "Zeitüberschreitung beim Verbinden".to_string())?
+        .map_err(|_| tr("Zeitüberschreitung beim Verbinden", "Timeout while connecting").to_string())?
         .map_err(|e| e.to_string())?;
     p.discover_services().await.map_err(|e| e.to_string())?;
     let chars: Vec<btleplug::api::Characteristic> = p.characteristics().into_iter().collect();

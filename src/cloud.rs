@@ -4,6 +4,7 @@
 // the account's real data cannot be damaged. Also the firmware download.
 // Network calls run on a worker thread; the window never waits for them.
 
+use crate::i18n::tr;
 use crate::theme::*;
 use eframe::egui::{self, RichText};
 use serde_json::Value;
@@ -35,10 +36,10 @@ pub fn text(v: &Value, name: &str) -> String {
 
 fn err_text(e: ureq::Error) -> String {
     match e {
-        ureq::Error::Status(401, _) | ureq::Error::Status(403, _) => "Anmeldung abgelehnt (E-Mail oder Passwort falsch).".into(),
-        ureq::Error::Status(404, _) => "Nicht gefunden.".into(),
-        ureq::Error::Status(c, _) => format!("Server antwortet mit Fehler {c}."),
-        ureq::Error::Transport(t) => format!("Keine Verbindung zum Portal: {t}"),
+        ureq::Error::Status(401, _) | ureq::Error::Status(403, _) => tr("Anmeldung abgelehnt (E-Mail oder Passwort falsch).", "Login rejected (wrong e-mail or password).").into(),
+        ureq::Error::Status(404, _) => tr("Nicht gefunden.", "Not found.").into(),
+        ureq::Error::Status(c, _) => trf!("Server antwortet mit Fehler {c}.", "The server responded with error {c}."),
+        ureq::Error::Transport(t) => trf!("Keine Verbindung zum Portal: {t}", "No connection to the portal: {t}"),
     }
 }
 
@@ -76,7 +77,7 @@ pub fn login(email: &str, password: &str) -> Result<Account, String> {
     let r = agent().post(&format!("{PORTAL}/api/Account/Login")).send_json(serde_json::json!({"email": email, "password": password})).map_err(err_text)?;
     let v: Value = r.into_json().map_err(|e| e.to_string())?;
     if text(&v, "Email").is_empty() {
-        return Err("Anmeldung fehlgeschlagen.".into());
+        return Err(tr("Anmeldung fehlgeschlagen.", "Login failed.").into());
     }
     let name = format!("{} {}", text(&v, "FirstName"), text(&v, "LastName")).trim().to_string();
     Ok(Account { email: email.into(), password: password.into(), name })
@@ -95,7 +96,7 @@ pub fn firmware_info() -> Result<(String, String), String> {
     let v = get("/api/firmware/download?version=5", None)?;
     let (url, name) = (text(&v, "Url"), text(&v, "FileName"));
     if name.chars().count() != BUNDLE_NAME_LEN || url.is_empty() {
-        return Err("Das Portal hat keine gültige Firmware gemeldet.".into());
+        return Err(tr("Das Portal hat keine gültige Firmware gemeldet.", "The portal did not report a valid firmware.").into());
     }
     Ok((url, name))
 }
@@ -121,7 +122,7 @@ pub fn unzip_bundle(zip_path: &Path) -> Result<PathBuf, String> {
     let out = zip_path.with_file_name(&stem);
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let f = std::fs::File::open(zip_path).map_err(|e| e.to_string())?;
-    let mut z = zip::ZipArchive::new(f).map_err(|e| format!("Firmware-Paket beschädigt: {e}"))?;
+    let mut z = zip::ZipArchive::new(f).map_err(|e| trf!("Firmware-Paket beschädigt: {e}", "Firmware package is damaged: {e}"))?;
     for i in 0..z.len() {
         let mut e = z.by_index(i).map_err(|e| e.to_string())?;
         let Some(rel) = e.enclosed_name() else { continue };
@@ -265,7 +266,7 @@ impl Cloud {
         let phone = compact(ui);
         ui.label(title("Cloud", title_size(ui, 30.0)));
         ui.add_space(4.0);
-        ui.label(RichText::new("Projekte, gespeicherte Melder-Einstellungen und Vorlagen aus deinem Niko-Konto ansehen.").size(if phone { 15.5 } else { 18.0 }));
+        ui.label(RichText::new(tr("Projekte, gespeicherte Melder-Einstellungen und Vorlagen aus deinem Niko-Konto ansehen.", "View projects, saved detector settings and templates from your Niko account.")).size(if phone { 15.5 } else { 18.0 }));
         ui.add_space(if phone { 8.0 } else { 12.0 });
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             if self.account.is_none() {
@@ -279,25 +280,25 @@ impl Cloud {
     fn login_card(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new("Anmelden").size(18.0).strong());
+            ui.label(RichText::new(tr("Anmelden", "Log in")).size(18.0).strong());
             ui.add_space(4.0);
             if compact(ui) {
                 // smartphone: labels above full-width fields
                 let w = ui.available_width();
-                ui.label("E-Mail");
-                ui.add(egui::TextEdit::singleline(&mut self.email).hint_text("name@beispiel.de").background_color(CARD_HI()).margin(egui::vec2(10.0, 8.0)).desired_width(w));
-                ui.label("Passwort");
-                let r = ui.add(egui::TextEdit::singleline(&mut self.password).password(true).hint_text("Passwort").background_color(CARD_HI()).margin(egui::vec2(10.0, 8.0)).desired_width(w));
+                ui.label(tr("E-Mail", "E-mail"));
+                ui.add(egui::TextEdit::singleline(&mut self.email).hint_text(tr("name@beispiel.de", "name@example.com")).background_color(CARD_HI()).margin(egui::vec2(10.0, 8.0)).desired_width(w));
+                ui.label(tr("Passwort", "Password"));
+                let r = ui.add(egui::TextEdit::singleline(&mut self.password).password(true).hint_text(tr("Passwort", "Password")).background_color(CARD_HI()).margin(egui::vec2(10.0, 8.0)).desired_width(w));
                 if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                     self.start_login(ctx);
                 }
             } else {
                 egui::Grid::new("login").num_columns(2).spacing([16.0, 10.0]).show(ui, |ui| {
-                    ui.label("E-Mail");
-                    ui.add(egui::TextEdit::singleline(&mut self.email).hint_text("name@beispiel.de").background_color(CARD_HI()).margin(egui::vec2(10.0, 8.0)).desired_width(320.0));
+                    ui.label(tr("E-Mail", "E-mail"));
+                    ui.add(egui::TextEdit::singleline(&mut self.email).hint_text(tr("name@beispiel.de", "name@example.com")).background_color(CARD_HI()).margin(egui::vec2(10.0, 8.0)).desired_width(320.0));
                     ui.end_row();
-                    ui.label("Passwort");
-                    let r = ui.add(egui::TextEdit::singleline(&mut self.password).password(true).hint_text("Passwort").background_color(CARD_HI()).margin(egui::vec2(10.0, 8.0)).desired_width(320.0));
+                    ui.label(tr("Passwort", "Password"));
+                    let r = ui.add(egui::TextEdit::singleline(&mut self.password).password(true).hint_text(tr("Passwort", "Password")).background_color(CARD_HI()).margin(egui::vec2(10.0, 8.0)).desired_width(320.0));
                     if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                         self.start_login(ctx);
                     }
@@ -307,23 +308,23 @@ impl Cloud {
             ui.add_space(8.0);
             ui.horizontal_wrapped(|ui| {
                 let busy = self.busy.is_some();
-                if ui.add_enabled(!busy && !self.email.is_empty() && !self.password.is_empty(), pill(if busy { "Anmelden…" } else { "Anmelden" })).clicked() {
+                if ui.add_enabled(!busy && !self.email.is_empty() && !self.password.is_empty(), pill(if busy { tr("Anmelden…", "Logging in…") } else { tr("Anmelden", "Log in") })).clicked() {
                     self.start_login(ctx);
                 }
                 if busy {
                     ui.spinner();
                 }
-                if ui.link("Konto anlegen").clicked() {
+                if ui.link(tr("Konto anlegen", "Create account")).clicked() {
                     open_url(&format!("{PORTAL}/de/register"));
                 }
-                if ui.link("Passwort vergessen").clicked() {
+                if ui.link(tr("Passwort vergessen", "Forgot password")).clicked() {
                     open_url(&format!("{PORTAL}/de/login/forgotPassword"));
                 }
             });
             if let Some((m, ok)) = &self.msg {
                 ui.label(RichText::new(m).color(if *ok { GREEN } else { CORAL }));
             }
-            ui.label(RichText::new("Das Passwort wird nicht gespeichert. Die Daten werden nur gelesen, nichts im Konto wird verändert.").color(MUTED()));
+            ui.label(RichText::new(tr("Das Passwort wird nicht gespeichert. Die Daten werden nur gelesen, nichts im Konto wird verändert.", "The password is not saved. Data is only read; nothing in the account is changed.")).color(MUTED()));
         });
     }
 
@@ -338,16 +339,16 @@ impl Cloud {
             ui.set_width(ui.available_width());
             let phone = compact(ui);
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new(format!("Angemeldet als {}", if a.name.is_empty() { &a.email } else { &a.name })).size(18.0).strong());
+                ui.label(RichText::new(trf!("Angemeldet als {}", "Logged in as {}", if a.name.is_empty() { &a.email } else { &a.name })).size(18.0).strong());
                 ui.label(RichText::new(&a.email).color(MUTED()));
                 let layout = if phone { egui::Layout::left_to_right(egui::Align::Center) } else { egui::Layout::right_to_left(egui::Align::Center) };
                 ui.with_layout(layout, |ui| {
-                    if ui.button("Abmelden").clicked() {
+                    if ui.button(tr("Abmelden", "Log out")).clicked() {
                         self.account = None;
                         self.password.clear();
                         self.data = Data::default();
                     }
-                    if ui.add_enabled(self.loading.is_none(), egui::Button::new("Aktualisieren")).clicked() {
+                    if ui.add_enabled(self.loading.is_none(), egui::Button::new(tr("Aktualisieren", "Refresh"))).clicked() {
                         self.load(ctx);
                     }
                     if self.loading.is_some() {
@@ -360,25 +361,25 @@ impl Cloud {
             }
         });
         ui.add_space(10.0);
-        list_card(ui, "Projekte", &self.data.projects, |v| (text(v, "Name"), date(field(v, "UpdatedAt").unwrap_or(&Value::Null))));
+        list_card(ui, tr("Projekte", "Projects"), &self.data.projects, |v| (text(v, "Name"), date(field(v, "UpdatedAt").unwrap_or(&Value::Null))));
         ui.add_space(10.0);
-        list_card(ui, "Gespeicherte Melder-Einstellungen", &self.data.settings, setting_line);
+        list_card(ui, tr("Gespeicherte Melder-Einstellungen", "Saved detector settings"), &self.data.settings, setting_line);
         ui.add_space(10.0);
-        list_card(ui, "Meine Vorlagen", &self.data.templates, setting_line);
+        list_card(ui, tr("Meine Vorlagen", "My templates"), &self.data.templates, setting_line);
         ui.add_space(10.0);
-        list_card(ui, "Erhaltene Vorlagen", &self.data.received, |v| {
+        list_card(ui, tr("Erhaltene Vorlagen", "Received templates"), &self.data.received, |v| {
             let info = field(v, "SensorInformation").cloned().unwrap_or(Value::Null);
-            (text(v, "Name"), format!("{} · von {} · {}", text(&info, "Name"), text(v, "ReceivedFrom"), date(field(v, "ReceivedOn").unwrap_or(&Value::Null))))
+            (text(v, "Name"), trf!("{} · von {} · {}", "{} · from {} · {}", text(&info, "Name"), text(v, "ReceivedFrom"), date(field(v, "ReceivedOn").unwrap_or(&Value::Null))))
         });
         ui.add_space(10.0);
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new("Melder nach MAC-Adresse suchen").size(18.0).strong());
-            ui.label(RichText::new("Zeigt die in der Cloud gespeicherten Einstellungen und das Wartungsprotokoll eines Melders.").color(MUTED()));
+            ui.label(RichText::new(tr("Melder nach MAC-Adresse suchen", "Search detector by MAC address")).size(18.0).strong());
+            ui.label(RichText::new(tr("Zeigt die in der Cloud gespeicherten Einstellungen und das Wartungsprotokoll eines Melders.", "Shows the settings stored in the cloud and the maintenance log of a detector.")).color(MUTED()));
             ui.horizontal(|ui| {
                 let w = (ui.available_width() - 110.0).clamp(120.0, 240.0);
-                ui.add(egui::TextEdit::singleline(&mut self.mac).hint_text("z. B. 10:B9:F7:33:6F:22").background_color(CARD_HI()).margin(egui::vec2(10.0, 8.0)).desired_width(w));
-                if ui.add_enabled(self.mac_task.is_none() && !self.mac.trim().is_empty(), egui::Button::new("Suchen")).clicked() {
+                ui.add(egui::TextEdit::singleline(&mut self.mac).hint_text(tr("z. B. 10:B9:F7:33:6F:22", "e.g. 10:B9:F7:33:6F:22")).background_color(CARD_HI()).margin(egui::vec2(10.0, 8.0)).desired_width(w));
+                if ui.add_enabled(self.mac_task.is_none() && !self.mac.trim().is_empty(), egui::Button::new(tr("Suchen", "Search"))).clicked() {
                     let mac = self.mac.trim().to_uppercase();
                     let acc = a.clone();
                     self.mac_task = Some(Task::spawn(ctx, move || (get(&format!("/api/Detector/GetByMacAddress/{mac}"), Some(&acc)), get(&format!("/api/EventLog/{mac}"), None))));
@@ -388,14 +389,14 @@ impl Cloud {
                 }
             });
             if !self.by_mac.is_empty() {
-                ui.label(RichText::new("Gespeicherte Einstellungen (neueste zuerst)").strong());
+                ui.label(RichText::new(tr("Gespeicherte Einstellungen (neueste zuerst)", "Saved settings (newest first)")).strong());
                 for v in &self.by_mac {
                     let (t, s) = setting_line(v);
                     ui.label(format!("{t} – {s}"));
                 }
             }
             if !self.log.is_empty() {
-                ui.label(RichText::new("Wartungsprotokoll").strong());
+                ui.label(RichText::new(tr("Wartungsprotokoll", "Maintenance log")).strong());
                 for v in &self.log {
                     ui.label(format!("{}  {}", date(field(v, "CreatedAt").unwrap_or(&Value::Null)), text(v, "Description")));
                 }
@@ -407,7 +408,7 @@ impl Cloud {
 
 fn setting_line(v: &Value) -> (String, String) {
     let info = field(v, "SensorInformation").cloned().unwrap_or(Value::Null);
-    let name = [text(v, "FavoriteName"), text(&info, "Name")].into_iter().find(|s| !s.is_empty()).unwrap_or_else(|| "Einstellung".into());
+    let name = [text(v, "FavoriteName"), text(&info, "Name")].into_iter().find(|s| !s.is_empty()).unwrap_or_else(|| tr("Einstellung", "Setting").into());
     let parts: Vec<String> = [text(&info, "DetectorShortDescription"), text(v, "ProjectName"), text(v, "MacAddress"), date(field(v, "UpdatedAt").unwrap_or(&Value::Null))].into_iter().filter(|s| !s.is_empty()).collect();
     (name, parts.join(" · "))
 }
@@ -420,7 +421,7 @@ fn list_card(ui: &mut egui::Ui, heading: &str, items: &[Value], line: impl Fn(&V
             ui.label(RichText::new(items.len().to_string()).color(MUTED()));
         });
         if items.is_empty() {
-            ui.label(RichText::new("Keine Einträge.").color(MUTED()));
+            ui.label(RichText::new(tr("Keine Einträge.", "No entries.")).color(MUTED()));
         }
         for v in items.iter().filter(|v| field(v, "Deleted").and_then(|d| d.as_bool()) != Some(true)) {
             let (t, s) = line(v);

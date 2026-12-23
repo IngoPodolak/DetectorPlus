@@ -1,3 +1,12 @@
+**Neu in 1.2.0 / New in 1.2.0**
+- **Deutsch und English:** Die ganze App gibt es jetzt auch auf Englisch. Umschalten im Seitenmenü
+  oder unter Info → „Sprache / Language“; „System“ folgt der Sprache des Geräts.
+  The whole app is now also available in English (side menu or Info → “Sprache / Language”).
+- Bluetooth-Melder: Unter Info steht bei echten Meldern jetzt „Kommunikation (Bluetooth)“ mit der
+  echten Verbindung statt „simuliert“.
+- Universal RC: Die Adapter-Suche zeigt nur noch BLE-IR-Adapter; andere Geräte (auch Bluetooth-Melder)
+  erscheinen nur mit dem Haken „Unbekannte Geräte zeigen“.
+
 **Neu in 1.1.6**
 - Absturzschutz beim Firmware-Update: hängende Bluetooth-Schritte haben jetzt ein Zeitlimit, und ein
   interner Fehler beendet nur das Update dieses Melders statt der ganzen App. Stürzt die App trotzdem

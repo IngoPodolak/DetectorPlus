@@ -9,6 +9,7 @@
 use crate::detector::{FADE_RATE, FADE_TIME_S, HVAC_OFF, Kind, LUX, TIMER_DALI, Tab};
 use crate::flows::{Block, Flow};
 use crate::graphics::Icon;
+use crate::i18n::tr;
 use crate::pages::{Card, PageCtx, Pages};
 use crate::sensor::*;
 use crate::theme::{AMBER, CORAL, ON_AMBER, card_frame};
@@ -37,21 +38,29 @@ fn level_to_pct(l: u8) -> u8 {
 }
 
 fn dec(x: f32) -> String {
-    format!("{x}").replace('.', ",")
+    if crate::i18n::en() { format!("{x}") } else { format!("{x}").replace('.', ",") }
 }
 
 /// DALI fade time index 0..15 (0 = no fade).
 fn fade_time_text(k: u8) -> String {
-    if k == 0 { "Keine".into() } else { format!("{} s", dec(FADE_TIME_S[(k as usize - 1).min(14)])) }
+    if k == 0 { tr("Keine", "None").into() } else { format!("{} s", dec(FADE_TIME_S[(k as usize - 1).min(14)])) }
 }
 
 /// DALI fade rate index 1..15.
 fn fade_rate_text(k: u8) -> String {
-    format!("{} Schritte/s", dec(FADE_RATE[(k.clamp(1, 15) - 1) as usize]))
+    format!("{} {}", dec(FADE_RATE[(k.clamp(1, 15) - 1) as usize]), tr("Schritte/s", "steps/s"))
 }
 
-fn plural(n: usize, one: &str, many: &str) -> String {
-    if n == 1 { format!("1 {one}") } else { format!("{n} {many}") }
+fn n_devices(n: usize) -> String {
+    if n == 1 { tr("1 Gerät", "1 device").into() } else { trf!("{n} Geräte", "{n} devices") }
+}
+
+fn n_zones(n: usize) -> String {
+    if n == 1 { "1 Zone".into() } else { trf!("{n} Zonen", "{n} zones") }
+}
+
+fn n_luminaires(n: usize) -> String {
+    if n == 1 { tr("1 Leuchte", "1 luminaire").into() } else { trf!("{n} Leuchten", "{n} luminaires") }
 }
 
 fn max_zones(kind: Kind) -> u8 {
@@ -59,7 +68,11 @@ fn max_zones(kind: Kind) -> u8 {
 }
 
 fn mode_text(d: &SensorData) -> String {
-    format!("{} · {}", if d.zones_mode() { "Zonen" } else { "Broadcast" }, if d.llm() { "Lichtstärkespeicher" } else { "Tageslichtsteuerung" })
+    format!(
+        "{} · {}",
+        if d.zones_mode() { tr("Zonen", "Zones") } else { "Broadcast" },
+        if d.llm() { tr("Lichtstärkespeicher", "Light level memory") } else { tr("Tageslichtsteuerung", "Daylight control") }
+    )
 }
 
 /// The light settings of one zone record (spec B 7.2).
@@ -163,10 +176,10 @@ impl Rel {
 
 fn relay_fn_name(f: u8) -> &'static str {
     match f {
-        RELAY_HVAC => "HLK",
+        RELAY_HVAC => tr("HLK", "HVAC"),
         RELAY_STANDBY => "Cut-Off",
-        RELAY_LIGHTING => "230V-Beleuchtung",
-        _ => "eine andere Funktion",
+        RELAY_LIGHTING => tr("230V-Beleuchtung", "230V lighting"),
+        _ => tr("eine andere Funktion", "another function"),
     }
 }
 
@@ -200,9 +213,9 @@ fn relay_choice(d: &SensorData, r: Rel) -> RelayChoice {
 
 fn relay_text(c: RelayChoice) -> String {
     match c {
-        RelayChoice::Unused => "Nicht verwendet".into(),
-        RelayChoice::Internal => "Internes Relais".into(),
-        RelayChoice::External(sa) => format!("Externes Relais A{sa}"),
+        RelayChoice::Unused => tr("Nicht verwendet", "Not used").into(),
+        RelayChoice::Internal => tr("Internes Relais", "Internal relay").into(),
+        RelayChoice::External(sa) => trf!("Externes Relais A{sa}", "External relay A{sa}"),
     }
 }
 
@@ -211,8 +224,11 @@ fn relay_lines(d: &SensorData, r: Rel) -> Vec<String> {
     let mut v = vec![relay_text(ch)];
     if ch != RelayChoice::Unused {
         match r {
-            Rel::Hvac => v.push(format!("Ein nach {} · Aus nach {}", widgets::fmt_secs(d.u16(UC_HVAC_ON) as u32), widgets::fmt_secs(d.u16(UC_HVAC_OFF) as u32))),
-            Rel::Cutoff => v.push(format!("Ausschaltverzögerung {}", widgets::fmt_secs(d.u16(UC_STDBY) as u32))),
+            Rel::Hvac => {
+                let (on, off) = (widgets::fmt_secs(d.u16(UC_HVAC_ON) as u32), widgets::fmt_secs(d.u16(UC_HVAC_OFF) as u32));
+                v.push(trf!("Ein nach {on} · Aus nach {off}", "On after {on} · Off after {off}"));
+            }
+            Rel::Cutoff => v.push(trf!("Ausschaltverzögerung {}", "Switch-off delay {}", widgets::fmt_secs(d.u16(UC_STDBY) as u32))),
             Rel::Light230 => v.push(format!("{} · {}", widgets::fmt_lux(d.z16(5, Z_SETPOINT) as u32), widgets::fmt_secs(d.z16(5, Z_T_OFF) as u32))),
         }
     }
@@ -222,26 +238,31 @@ fn relay_lines(d: &SensorData, r: Rel) -> Vec<String> {
 /// Lux / delay summary of a zone.
 fn light_short(d: &SensorData, z: usize) -> String {
     let delay = widgets::fmt_secs(d.z16(z, Z_T_OFF) as u32);
-    if d.llm() { format!("Ausschaltverzögerung {delay}") } else { format!("{} · {delay}", widgets::fmt_lux(d.z16(z, Z_SETPOINT) as u32)) }
+    if d.llm() { trf!("Ausschaltverzögerung {delay}", "Switch-off delay {delay}") } else { format!("{} · {delay}", widgets::fmt_lux(d.z16(z, Z_SETPOINT) as u32)) }
 }
 
 fn behaviour_text(d: &SensorData, z: usize) -> &'static str {
-    if d.zbit(z, ZF_AUTO_ON) { "Geräte ein- und ausschalten" } else { "Geräte nur ausschalten" }
+    if d.zbit(z, ZF_AUTO_ON) { tr("Geräte ein- und ausschalten", "Switch devices on and off") } else { tr("Geräte nur ausschalten", "Only switch devices off") }
 }
 
 /// "EIN x lx, AUS y lx" or "Nicht feinabgestimmt" (desk calibration).
 fn desk_line(d: &SensorData, z: usize) -> String {
     let day = d.z16(z, Z_DAYLIGHT) as u32;
     let max = d.z16(z, Z_DESK_MAX) as u32;
-    if day == 0 && max == 0 { "Nicht feinabgestimmt".into() } else { format!("EIN {} lx, AUS {day} lx", (day + max).min(65535)) }
+    if day == 0 && max == 0 {
+        tr("Nicht feinabgestimmt", "Not fine-tuned").into()
+    } else {
+        let on = (day + max).min(65535);
+        trf!("EIN {on} lx, AUS {day} lx", "ON {on} lx, OFF {day} lx")
+    }
 }
 
 /// Lux at the desk with lights off / on: both 0..65535, ON ≥ OFF.
 fn desk_values(off: &str, on: &str) -> Result<(u16, u16), String> {
     let p = |s: &str| s.trim().parse::<u32>().ok().filter(|v| *v <= 65535);
-    let (Some(a), Some(b)) = (p(off), p(on)) else { return Err("Gib Werte von 0 bis 65535 lx ein.".into()) };
+    let (Some(a), Some(b)) = (p(off), p(on)) else { return Err(tr("Gib Werte von 0 bis 65535 lx ein.", "Enter values from 0 to 65535 lx.").into()) };
     if b < a {
-        return Err(format!("Der Wert bei eingeschalteten Leuchten muss mindestens {a} lx sein."));
+        return Err(trf!("Der Wert bei eingeschalteten Leuchten muss mindestens {a} lx sein.", "The value with the luminaires on must be at least {a} lx."));
     }
     Ok((a as u16, b as u16))
 }
@@ -319,43 +340,46 @@ fn cards_for(tab: Tab, kind: Kind, d: &SensorData) -> Vec<Card> {
             if d.zones_mode() {
                 let used = d.used_zones();
                 for &z in &used {
-                    v.push(card(Icon::Bulb, &format!("Zone {z}"), vec![plural(d.zones.in_zone[z - 1] as usize, "Gerät", "Geräte"), light_short(d, z)], &format!("dali:zone:{z}")));
+                    v.push(card(Icon::Bulb, &format!("Zone {z}"), vec![n_devices(d.zones.in_zone[z - 1] as usize), light_short(d, z)], &format!("dali:zone:{z}")));
                 }
                 let total: usize = d.zones.in_zone.iter().map(|n| *n as usize).sum();
-                v.push(card(Icon::Link, "Zonen bearbeiten", vec![format!("{} · {}", plural(used.len(), "Zone", "Zonen"), plural(total, "Leuchte", "Leuchten"))], "dali:zones"));
+                v.push(card(Icon::Link, tr("Zonen bearbeiten", "Edit zones"), vec![format!("{} · {}", n_zones(used.len()), n_luminaires(total))], "dali:zones"));
                 if comfort {
                     let muz = d.zones.in_muz as usize;
-                    v.push(card(Icon::Scenes, "Multizone", vec![if muz == 0 { "Nicht verwendet".into() } else { plural(muz, "Gerät", "Geräte") }], "dali:muz"));
+                    v.push(card(Icon::Scenes, "Multizone", vec![if muz == 0 { tr("Nicht verwendet", "Not used").into() } else { n_devices(muz) }], "dali:muz"));
                     if used.len() > 1 {
-                        v.push(card(Icon::Curve, "Zoneneinstellungen kopieren", vec!["Einstellungen einer Zone übernehmen".into()], "dali:copy"));
+                        v.push(card(Icon::Curve, tr("Zoneneinstellungen kopieren", "Copy zone settings"), vec![tr("Einstellungen einer Zone übernehmen", "Apply the settings of one zone").into()], "dali:copy"));
                     }
                 }
             } else {
-                v.push(card(Icon::Bulb, "Beleuchtung", vec![light_short(d, 1), behaviour_text(d, 1).into()], "dali:bc"));
+                v.push(card(Icon::Bulb, tr("Beleuchtung", "Lighting"), vec![light_short(d, 1), behaviour_text(d, 1).into()], "dali:bc"));
             }
             if comfort {
-                v.push(card(Icon::Hvac, "HLK", relay_lines(d, Rel::Hvac), "dali:hvac"));
+                v.push(card(Icon::Hvac, tr("HLK", "HVAC"), relay_lines(d, Rel::Hvac), "dali:hvac"));
                 v.push(card(Icon::Clock, "Cut-Off", relay_lines(d, Rel::Cutoff), "dali:cutoff"));
-                v.push(card(Icon::Bulb, "230V-Beleuchtung", relay_lines(d, Rel::Light230), "dali:230v"));
+                v.push(card(Icon::Bulb, tr("230V-Beleuchtung", "230V lighting"), relay_lines(d, Rel::Light230), "dali:230v"));
             }
-            v.push(card(Icon::Radar, "Melder- und Beleuchtungsmodus", vec![mode_text(d)], "dali:mode"));
+            v.push(card(Icon::Radar, tr("Melder- und Beleuchtungsmodus", "Detector and lighting mode"), vec![mode_text(d)], "dali:mode"));
         }
         Tab::FineTuning => {
             if d.zones_mode() && !d.llm() {
                 let mut lines: Vec<String> = d.used_zones().into_iter().map(|z| format!("Zone {z}: {}", desk_line(d, z))).collect();
                 if lines.is_empty() {
-                    lines.push("Keine Zone mit Leuchten".into());
+                    lines.push(tr("Keine Zone mit Leuchten", "No zone with luminaires").into());
                 }
-                v.push(card(Icon::Sun, "Luxwert auf Arbeitsfläche", lines, "dali:desk"));
+                v.push(card(Icon::Sun, tr("Luxwert auf Arbeitsfläche", "Lux level at work surface"), lines, "dali:desk"));
             }
             if !d.llm() {
-                v.push(card(Icon::Curve, "Tageslichtsteuerung beim manuellen Dimmen", vec![if d.bit(UC_DALI_FUNC2, D2_DYN_SETPOINT) { "EIN".into() } else { "AUS".into() }], "dali:dimdlc"));
+                v.push(card(Icon::Curve, tr("Tageslichtsteuerung beim manuellen Dimmen", "Daylight control when dimming manually"), vec![if d.bit(UC_DALI_FUNC2, D2_DYN_SETPOINT) { tr("EIN", "ON").into() } else { tr("AUS", "OFF").into() }], "dali:dimdlc"));
             }
             let c = d.common;
             v.push(card(
                 Icon::Sliders,
-                "DALI-Einstellungen",
-                vec![format!("Maximum {} % · Minimum {} %", level_to_pct(c.max), level_to_pct(c.min)), format!("Überblendzeit {}", fade_time_text(c.fade_time))],
+                tr("DALI-Einstellungen", "DALI settings"),
+                vec![
+                    format!("Maximum {} % · Minimum {} %", level_to_pct(c.max), level_to_pct(c.min)),
+                    trf!("Überblendzeit {}", "Fade time {}", fade_time_text(c.fade_time)),
+                ],
                 "dali:params",
             ));
         }
@@ -662,34 +686,76 @@ impl DaliPages {
     fn title_intro(&self, page: Page, c: &PageCtx) -> (String, String) {
         let s = |t: &str, i: &str| (t.to_string(), i.to_string());
         match page {
-            Page::Light(z) if c.data.zones_mode() => (format!("Zone {z}"), "Lege fest, wie die Leuchten dieser Zone auf Bewegung und Tageslicht reagieren.".into()),
-            Page::Light(_) => s("Beleuchtung", "Eine Einstellung für alle Leuchten am DALI-Bus (Broadcast)."),
-            Page::Mode => s("Melder- und Beleuchtungsmodus", "Wähle, ob der Melder die Leuchten in Zonen oder alle gemeinsam steuert, und wie er das Licht regelt."),
-            Page::Count => (
-                "Anzahl der Zonen wählen".into(),
-                format!("Du kannst bis zu {} Zonen anlegen. Danach sucht der Melder die Leuchten am DALI-Bus.", max_zones(c.model.kind)),
+            Page::Light(z) if c.data.zones_mode() => (
+                format!("Zone {z}"),
+                tr("Lege fest, wie die Leuchten dieser Zone auf Bewegung und Tageslicht reagieren.", "Set how the luminaires of this zone react to motion and daylight.").into(),
             ),
-            Page::Overview => s("Leuchten zuweisen", "Öffne eine Zone und wähle ihre Leuchten aus. Jede Leuchte muss einer Zone angehören."),
-            Page::Assign(z) => (format!("Zone {z}"), "Tippe auf eine oder mehrere Leuchten, damit sie leuchten und du siehst, welche es sind. Setze bei den gewünschten Leuchten einen Haken und tippe auf „Übernehmen“.".into()),
-            Page::Muz => s("Multizone", "Tippe auf Leuchten, damit sie leuchten. Setze bei denen, die zusätzlich zur Multizone gehören, einen Haken und tippe auf „Übernehmen“. Es gehen nur Leuchten, die schon einer Zone angehören."),
-            Page::Relay(Rel::Hvac) => s("HLK", "Heizung, Lüftung und Klima über ein Relais mitschalten."),
-            Page::Relay(Rel::Cutoff) => s("Cut-Off", "Trennt die Leuchten nach längerer Abwesenheit vom Netz (Standby-Minimierung)."),
-            Page::Relay(Rel::Light230) => s("230V-Beleuchtung", "Eine 230-V-Beleuchtung über das interne Relais schalten."),
-            Page::Copy => s("Zoneneinstellungen kopieren", "Übernimm die Lichteinstellungen einer Zone für andere Zonen."),
-            Page::Desk => s("Luxwert auf Arbeitsfläche", "Miss die Helligkeit auf der Arbeitsfläche, damit die Tageslichtsteuerung genauer regelt. Wähle eine Zone."),
-            Page::DeskZone(z) => (format!("Zone {z} feinabstimmen"), "Miss mit einem Luxmeter auf der Arbeitsfläche: einmal bei ausgeschalteten, einmal bei eingeschalteten Leuchten.".into()),
-            Page::Dimming => s("Tageslichtsteuerung beim manuellen Dimmen", ""),
-            Page::Params => s("DALI-Einstellungen", "Diese Werte gelten für alle Leuchten am DALI-Bus."),
+            Page::Light(_) => s(tr("Beleuchtung", "Lighting"), tr("Eine Einstellung für alle Leuchten am DALI-Bus (Broadcast).", "One setting for all luminaires on the DALI bus (broadcast).")),
+            Page::Mode => s(
+                tr("Melder- und Beleuchtungsmodus", "Detector and lighting mode"),
+                tr(
+                    "Wähle, ob der Melder die Leuchten in Zonen oder alle gemeinsam steuert, und wie er das Licht regelt.",
+                    "Choose whether the detector controls the luminaires in zones or all together, and how it regulates the light.",
+                ),
+            ),
+            Page::Count => (
+                tr("Anzahl der Zonen wählen", "Choose number of zones").into(),
+                trf!(
+                    "Du kannst bis zu {} Zonen anlegen. Danach sucht der Melder die Leuchten am DALI-Bus.",
+                    "You can create up to {} zones. The detector then searches for the luminaires on the DALI bus.",
+                    max_zones(c.model.kind)
+                ),
+            ),
+            Page::Overview => s(
+                tr("Leuchten zuweisen", "Assign luminaires"),
+                tr("Öffne eine Zone und wähle ihre Leuchten aus. Jede Leuchte muss einer Zone angehören.", "Open a zone and select its luminaires. Every luminaire must belong to a zone."),
+            ),
+            Page::Assign(z) => (
+                format!("Zone {z}"),
+                tr(
+                    "Tippe auf eine oder mehrere Leuchten, damit sie leuchten und du siehst, welche es sind. Setze bei den gewünschten Leuchten einen Haken und tippe auf „Übernehmen“.",
+                    "Tap one or more luminaires to light them up so you can see which ones they are. Check the luminaires you want and tap “Apply”.",
+                )
+                .into(),
+            ),
+            Page::Muz => s(
+                "Multizone",
+                tr(
+                    "Tippe auf Leuchten, damit sie leuchten. Setze bei denen, die zusätzlich zur Multizone gehören, einen Haken und tippe auf „Übernehmen“. Es gehen nur Leuchten, die schon einer Zone angehören.",
+                    "Tap luminaires to light them up. Check the ones that should also belong to the multizone and tap “Apply”. Only luminaires that already belong to a zone can be used.",
+                ),
+            ),
+            Page::Relay(Rel::Hvac) => s(tr("HLK", "HVAC"), tr("Heizung, Lüftung und Klima über ein Relais mitschalten.", "Switch heating, ventilation and air conditioning along via a relay.")),
+            Page::Relay(Rel::Cutoff) => s("Cut-Off", tr("Trennt die Leuchten nach längerer Abwesenheit vom Netz (Standby-Minimierung).", "Disconnects the luminaires from the mains after a long absence (standby minimization).")),
+            Page::Relay(Rel::Light230) => s(tr("230V-Beleuchtung", "230V lighting"), tr("Eine 230-V-Beleuchtung über das interne Relais schalten.", "Switch a 230 V lighting via the internal relay.")),
+            Page::Copy => s(tr("Zoneneinstellungen kopieren", "Copy zone settings"), tr("Übernimm die Lichteinstellungen einer Zone für andere Zonen.", "Apply the light settings of one zone to other zones.")),
+            Page::Desk => s(
+                tr("Luxwert auf Arbeitsfläche", "Lux level at work surface"),
+                tr(
+                    "Miss die Helligkeit auf der Arbeitsfläche, damit die Tageslichtsteuerung genauer regelt. Wähle eine Zone.",
+                    "Measure the brightness on the work surface so the daylight control regulates more accurately. Choose a zone.",
+                ),
+            ),
+            Page::DeskZone(z) => (
+                trf!("Zone {z} feinabstimmen", "Fine-tune zone {z}"),
+                tr(
+                    "Miss mit einem Luxmeter auf der Arbeitsfläche: einmal bei ausgeschalteten, einmal bei eingeschalteten Leuchten.",
+                    "Measure with a lux meter on the work surface: once with the luminaires off, once with them on.",
+                )
+                .into(),
+            ),
+            Page::Dimming => s(tr("Tageslichtsteuerung beim manuellen Dimmen", "Daylight control when dimming manually"), ""),
+            Page::Params => s(tr("DALI-Einstellungen", "DALI settings"), tr("Diese Werte gelten für alle Leuchten am DALI-Bus.", "These values apply to all luminaires on the DALI bus.")),
         }
     }
 
     fn done_label(page: Page) -> Option<&'static str> {
         match page {
             Page::Desk => None,
-            Page::Count => Some("Weiter"),
-            Page::Assign(_) | Page::Muz => Some("Übernehmen"),
-            Page::Copy => Some("Kopieren"),
-            _ => Some("Fertig"),
+            Page::Count => Some(tr("Weiter", "Next")),
+            Page::Assign(_) | Page::Muz => Some(tr("Übernehmen", "Apply")),
+            Page::Copy => Some(tr("Kopieren", "Copy")),
+            _ => Some(tr("Fertig", "Done")),
         }
     }
 
@@ -741,7 +807,7 @@ impl DaliPages {
                     self.overlay.insert(sa);
                 }
                 steps.extend(self.lights_off());
-                self.start(c, steps, After::Pop, if added.is_empty() { "" } else { "Leuchten zugewiesen." });
+                self.start(c, steps, After::Pop, if added.is_empty() { "" } else { tr("Leuchten zugewiesen.", "Luminaires assigned.") });
             }
             Page::Muz => {
                 let zone_of = |sa: u8| c.data.devices.iter().find(|x| x.sa == sa).and_then(|x| x.zone).unwrap_or(1);
@@ -752,7 +818,7 @@ impl DaliPages {
                     steps.push((Flow::Assign(list), Patch::Keep));
                 }
                 steps.extend(self.lights_off());
-                self.start(c, steps, After::Pop, "Multizone gespeichert.");
+                self.start(c, steps, After::Pop, tr("Multizone gespeichert.", "Multizone saved."));
             }
             Page::Relay(r) => self.relay_done(c, r, false),
             Page::Copy => {
@@ -775,7 +841,7 @@ impl DaliPages {
                 // back to normal operation: a short press on T1 for all zones
                 let pb = c.data.wired_pb(0);
                 steps.push((Flow::Send { ty: 554, payload: vec![0, 0, 0, 1, pb.cfg | PB_ALL_ZONES, pb.f1 | 1, pb.f2 | 1, 0, 0], reply: None }, Patch::Keep));
-                self.start(c, steps, After::Pop, "Luxwerte gespeichert.");
+                self.start(c, steps, After::Pop, tr("Luxwerte gespeichert.", "Lux levels saved."));
             }
             Page::Dimming => {
                 let mut ed = c.data.clone();
@@ -793,7 +859,7 @@ impl DaliPages {
                     }
                     steps.push((Flow::DaliCommon(n), Patch::Keep));
                 }
-                self.start(c, steps, After::Pop, "DALI-Einstellungen gespeichert.");
+                self.start(c, steps, After::Pop, tr("DALI-Einstellungen gespeichert.", "DALI settings saved."));
             }
         }
     }
@@ -803,7 +869,7 @@ impl DaliPages {
             self.do_after(After::Pop, c);
             return;
         }
-        self.start(c, vec![(Flow::Upload(vec![Block::UserConfig]), Patch::Uc(ed.uc))], After::Pop, "Einstellungen gespeichert.");
+        self.start(c, vec![(Flow::Upload(vec![Block::UserConfig]), Patch::Uc(ed.uc))], After::Pop, tr("Einstellungen gespeichert.", "Settings saved."));
     }
 
     fn mode_done(&mut self, c: &mut PageCtx, confirmed: bool) {
@@ -814,7 +880,7 @@ impl DaliPages {
                 return;
             }
             if oz {
-                self.start(c, vec![(Flow::ChangeToBroadcast { llm: self.m_llm }, Patch::Keep)], After::Top, "Der Melder arbeitet jetzt im Broadcast-Modus.");
+                self.start(c, vec![(Flow::ChangeToBroadcast { llm: self.m_llm }, Patch::Keep)], After::Top, tr("Der Melder arbeitet jetzt im Broadcast-Modus.", "The detector now works in broadcast mode."));
             } else {
                 let mut b = c.data.clone();
                 b.set_zones_configuration(false, self.m_llm);
@@ -844,7 +910,7 @@ impl DaliPages {
                 steps.push((Flow::Load, Patch::Keep));
             }
             steps.push((Flow::Upload(vec![Block::UserConfig]), Patch::ZonesConfig { enable: oz, llm: self.m_llm }));
-            self.start(c, steps, After::Top, "Beleuchtungsmodus geändert.");
+            self.start(c, steps, After::Top, tr("Beleuchtungsmodus geändert.", "Lighting mode changed."));
         }
     }
 
@@ -860,7 +926,7 @@ impl DaliPages {
             self.popup = Some(Popup::EmptyZone(z));
             return;
         }
-        self.start(c, vec![(Flow::Upload(vec![Block::UserConfig]), Patch::Finish { count, llm: self.llm })], After::Top, "Die Zonen sind gespeichert.");
+        self.start(c, vec![(Flow::Upload(vec![Block::UserConfig]), Patch::Finish { count, llm: self.llm })], After::Top, tr("Die Zonen sind gespeichert.", "The zones are saved."));
     }
 
     fn cancel_comm(&mut self, c: &mut PageCtx) {
@@ -905,7 +971,7 @@ impl DaliPages {
         if ed.uc != d.uc {
             steps.push((Flow::Upload(vec![Block::UserConfig]), Patch::Uc(ed.uc)));
         }
-        self.start(c, steps, After::Pop, "Relais gespeichert.");
+        self.start(c, steps, After::Pop, tr("Relais gespeichert.", "Relay saved."));
     }
 
     fn remove_zone(&mut self, c: &mut PageCtx, z: u8) {
@@ -919,7 +985,7 @@ impl DaliPages {
         if list.is_empty() {
             self.count = count.saturating_sub(1).max(1);
         } else {
-            self.start(c, vec![(Flow::Assign(list), Patch::Keep)], After::DecCount, "Zone entfernt.");
+            self.start(c, vec![(Flow::Assign(list), Patch::Keep)], After::DecCount, tr("Zone entfernt.", "Zone removed."));
         }
     }
 
@@ -930,13 +996,52 @@ impl DaliPages {
         let page = self.stack.last().copied();
         let un = unassigned(c.data, &self.overlay, self.count).len();
         let (title, text, yes, no): (&str, String, String, Option<&str>) = match p {
-            Popup::ModeWarn => ("Meldermodus wechseln?", "Beim Wechsel werden alle Zonen, Zuweisungen und Taster-Einstellungen gelöscht.".into(), "Ja, alle löschen".into(), Some("Nein")),
-            Popup::LastZone(z) => ("Letzte Zone", format!("Möchtest du alle {} restlichen Leuchten der Zone {z} zuweisen?", un), "Ja".into(), Some("Nein")),
-            Popup::Unassigned(n) => ("Nicht zugewiesene Leuchten", format!("{} noch keiner Zone zugewiesen. Jede Leuchte muss einer Zone angehören.", if n == 1 { "Eine Leuchte ist".to_string() } else { format!("{n} Leuchten sind") }), "OK".into(), None),
-            Popup::EmptyZone(z) if self.count > 1 => ("Leere Zone", format!("Zone {z} hat keine Leuchten. Entferne die Zone oder weise ihr Leuchten zu."), format!("Zone {z} entfernen"), Some("Leuchten zuweisen")),
-            Popup::EmptyZone(z) => ("Leere Zone", format!("Zone {z} hat keine Leuchten. Weise ihr Leuchten zu."), "Leuchten zuweisen".into(), None),
-            Popup::CancelComm => ("Zuweisung beenden?", "Nicht gespeicherte Änderungen gehen verloren. Die Lux-Werte der Zonen werden wiederhergestellt.".into(), "Ja, beenden".into(), Some("Nein")),
-            Popup::RelayConflict(f) => ("Internes Relais belegt", format!("Das interne Relais wird schon für {} verwendet. Möchtest du es umstellen?", relay_fn_name(f)), "Ja, umstellen".into(), Some("Nein")),
+            Popup::ModeWarn => (
+                tr("Meldermodus wechseln?", "Change detector mode?"),
+                tr("Beim Wechsel werden alle Zonen, Zuweisungen und Taster-Einstellungen gelöscht.", "Changing the mode deletes all zones, assignments and push button settings.").into(),
+                tr("Ja, alle löschen", "Yes, delete all").into(),
+                Some(tr("Nein", "No")),
+            ),
+            Popup::LastZone(z) => (
+                tr("Letzte Zone", "Last zone"),
+                trf!("Möchtest du alle {} restlichen Leuchten der Zone {z} zuweisen?", "Do you want to assign all {} remaining luminaires to zone {z}?", un),
+                tr("Ja", "Yes").into(),
+                Some(tr("Nein", "No")),
+            ),
+            Popup::Unassigned(n) => (
+                tr("Nicht zugewiesene Leuchten", "Unassigned luminaires"),
+                if n == 1 {
+                    tr("Eine Leuchte ist noch keiner Zone zugewiesen. Jede Leuchte muss einer Zone angehören.", "One luminaire is not assigned to a zone yet. Every luminaire must belong to a zone.").to_string()
+                } else {
+                    trf!("{n} Leuchten sind noch keiner Zone zugewiesen. Jede Leuchte muss einer Zone angehören.", "{n} luminaires are not assigned to a zone yet. Every luminaire must belong to a zone.")
+                },
+                "OK".into(),
+                None,
+            ),
+            Popup::EmptyZone(z) if self.count > 1 => (
+                tr("Leere Zone", "Empty zone"),
+                trf!("Zone {z} hat keine Leuchten. Entferne die Zone oder weise ihr Leuchten zu.", "Zone {z} has no luminaires. Remove the zone or assign luminaires to it."),
+                trf!("Zone {z} entfernen", "Remove zone {z}"),
+                Some(tr("Leuchten zuweisen", "Assign luminaires")),
+            ),
+            Popup::EmptyZone(z) => (
+                tr("Leere Zone", "Empty zone"),
+                trf!("Zone {z} hat keine Leuchten. Weise ihr Leuchten zu.", "Zone {z} has no luminaires. Assign luminaires to it."),
+                tr("Leuchten zuweisen", "Assign luminaires").into(),
+                None,
+            ),
+            Popup::CancelComm => (
+                tr("Zuweisung beenden?", "End assignment?"),
+                tr("Nicht gespeicherte Änderungen gehen verloren. Die Lux-Werte der Zonen werden wiederhergestellt.", "Unsaved changes will be lost. The lux levels of the zones are restored.").into(),
+                tr("Ja, beenden", "Yes, end").into(),
+                Some(tr("Nein", "No")),
+            ),
+            Popup::RelayConflict(f) => (
+                tr("Internes Relais belegt", "Internal relay in use"),
+                trf!("Das interne Relais wird schon für {} verwendet. Möchtest du es umstellen?", "The internal relay is already used for {}. Do you want to switch it?", relay_fn_name(f)),
+                tr("Ja, umstellen", "Yes, switch").into(),
+                Some(tr("Nein", "No")),
+            ),
         };
         let Some(ans) = popup_card(ui, title, &text, &yes, no, !busy) else { return };
         self.popup = None;
@@ -947,7 +1052,7 @@ impl DaliPages {
                 for sa in &list {
                     self.overlay.remove(sa);
                 }
-                self.start(c, vec![(Flow::Assign(list.into_iter().map(|sa| (sa, z, false)).collect()), Patch::Keep)], After::Nothing, "Leuchten zugewiesen.");
+                self.start(c, vec![(Flow::Assign(list.into_iter().map(|sa| (sa, z, false)).collect()), Patch::Keep)], After::Nothing, tr("Leuchten zugewiesen.", "Luminaires assigned."));
             }
             (Popup::LastZone(z), false) => self.enter(Page::Assign(z), c),
             (Popup::EmptyZone(z), true) if self.count > 1 => self.remove_zone(c, z),
@@ -975,13 +1080,16 @@ impl DaliPages {
             Page::Desk => self.desk_body(ui, c, busy),
             Page::DeskZone(_) => self.desk_zone_body(ui, c, busy),
             Page::Dimming => {
-                widgets::toggle_row(ui, &mut self.dim, "Tageslichtsteuerung beim manuellen Dimmen", "");
+                widgets::toggle_row(ui, &mut self.dim, tr("Tageslichtsteuerung beim manuellen Dimmen", "Daylight control when dimming manually"), "");
                 widgets::info(
                     ui,
                     if self.dim {
-                        "EIN: Nach dem Dimmen gilt die neue Helligkeit als Sollwert, und die Tageslichtregelung läuft weiter."
+                        tr(
+                            "EIN: Nach dem Dimmen gilt die neue Helligkeit als Sollwert, und die Tageslichtregelung läuft weiter.",
+                            "ON: After dimming, the new brightness becomes the setpoint and the daylight control keeps running.",
+                        )
                     } else {
-                        "AUS: Nach dem Dimmen bleibt die Helligkeit fest, bis das Licht ausgeht."
+                        tr("AUS: Nach dem Dimmen bleibt die Helligkeit fest, bis das Licht ausgeht.", "OFF: After dimming, the brightness stays fixed until the light goes off.")
                     },
                 );
             }
@@ -993,16 +1101,16 @@ impl DaliPages {
         let mut cmd = None;
         ui.add_enabled_ui(!busy, |ui| {
             ui.horizontal(|ui| {
-                if widgets::grey_button(ui, "Einschalten") {
+                if widgets::grey_button(ui, tr("Einschalten", "Switch on")) {
                     cmd = Some(1u8);
                 }
-                if widgets::grey_button(ui, "Ausschalten") {
+                if widgets::grey_button(ui, tr("Ausschalten", "Switch off")) {
                     cmd = Some(0u8);
                 }
             });
         });
         if let Some(cmd) = cmd {
-            let ok = if cmd == 1 { "Leuchten eingeschaltet." } else { "Leuchten ausgeschaltet." };
+            let ok = if cmd == 1 { tr("Leuchten eingeschaltet.", "Luminaires switched on.") } else { tr("Leuchten ausgeschaltet.", "Luminaires switched off.") };
             self.start(c, vec![(Flow::Send { ty: 1030, payload: vec![zc, cmd, 0], reply: Some(1064) }, Patch::Keep)], After::Nothing, ok);
         }
     }
@@ -1011,51 +1119,60 @@ impl DaliPages {
         let zones = c.data.zones_mode();
         let llm = c.data.llm();
         let used = c.data.used_zones();
-        widgets::section(ui, if zones { "Zone schalten" } else { "Alle Leuchten schalten" });
+        widgets::section(ui, if zones { tr("Zone schalten", "Switch zone") } else { tr("Alle Leuchten schalten", "Switch all luminaires") });
         self.switch_zone(ui, c, if zones { (z - 1) as u8 } else { 10 }, busy);
         let lv = &mut self.lv;
         if llm {
-            widgets::section(ui, "Lichtstärkespeicher");
+            widgets::section(ui, tr("Lichtstärkespeicher", "Light level memory"));
             widgets::card(ui, |ui| {
-                widgets::pct_slider(ui, "Einschalthelligkeit", &mut lv.turn_on, 1, 100);
+                widgets::pct_slider(ui, tr("Einschalthelligkeit", "Switch-on level"), &mut lv.turn_on, 1, 100);
             });
         } else {
-            widgets::section(ui, "Tageslicht");
+            widgets::section(ui, tr("Tageslicht", "Daylight"));
             widgets::card(ui, |ui| {
                 let mut lux = lv.lux as u32;
-                if widgets::combo(ui, ("dali_lux", z), "Erforderter Lux-Wert", &mut lux, &LUX, widgets::fmt_lux) {
+                if widgets::combo(ui, ("dali_lux", z), tr("Erforderter Lux-Wert", "Required lux level"), &mut lux, &LUX, widgets::fmt_lux) {
                     lv.lux = lux as u16;
                 }
                 if lv.lux == NO_LUX {
-                    widgets::pct_slider(ui, "Einschalthelligkeit", &mut lv.turn_on, 1, 100);
+                    widgets::pct_slider(ui, tr("Einschalthelligkeit", "Switch-on level"), &mut lv.turn_on, 1, 100);
                 }
             });
             if lv.lux != NO_LUX {
-                widgets::toggle_row(ui, &mut lv.overexp, "Über Lux-Wert ausschalten", "Licht aus, wenn genug Tageslicht da ist");
+                widgets::toggle_row(
+                    ui,
+                    &mut lv.overexp,
+                    tr("Über Lux-Wert ausschalten", "Switch off above lux level"),
+                    tr("Licht aus, wenn genug Tageslicht da ist", "Light off when there is enough daylight"),
+                );
             }
         }
-        widgets::section(ui, "Geräte einschalten");
-        widgets::option_list(ui, &mut lv.auto_on, &[(true, "Geräte ein- und ausschalten".to_string()), (false, "Geräte nur ausschalten".to_string())]);
+        widgets::section(ui, tr("Geräte einschalten", "Switch-on behavior"));
+        widgets::option_list(
+            ui,
+            &mut lv.auto_on,
+            &[(true, tr("Geräte ein- und ausschalten", "Switch devices on and off").to_string()), (false, tr("Geräte nur ausschalten", "Only switch devices off").to_string())],
+        );
         widgets::section(ui, "Timer");
         widgets::card(ui, |ui| {
             let mut t = lv.off_delay as u32;
-            if widgets::combo(ui, ("dali_off", z), "Ausschaltverzögerung", &mut t, &TIMER_DALI, widgets::fmt_secs) {
+            if widgets::combo(ui, ("dali_off", z), tr("Ausschaltverzögerung", "Switch-off delay"), &mut t, &TIMER_DALI, widgets::fmt_secs) {
                 lv.off_delay = t as u16;
             }
         });
-        widgets::section(ui, "Orientierungslicht");
+        widgets::section(ui, tr("Orientierungslicht", "Orientation light"));
         widgets::card(ui, |ui| {
             let levels: Vec<u8> = (1..=10).map(|k| k * 10).collect();
-            widgets::combo(ui, ("dali_ol", z), "Orientierungslichtstärke", &mut lv.orient_lvl, &levels, |v| format!("{v} %"));
+            widgets::combo(ui, ("dali_ol", z), tr("Orientierungslichtstärke", "Orientation light level"), &mut lv.orient_lvl, &levels, |v| format!("{v} %"));
             let mut t = lv.orient_delay as u32;
-            if widgets::combo(ui, ("dali_od", z), "Ausschaltverzögerung", &mut t, ORIENT_DELAY, widgets::fmt_secs) {
+            if widgets::combo(ui, ("dali_od", z), tr("Ausschaltverzögerung", "Switch-off delay"), &mut t, ORIENT_DELAY, widgets::fmt_secs) {
                 lv.orient_delay = t as u16;
             }
         });
         if zones {
             let others: Vec<usize> = used.into_iter().filter(|&o| o != z).collect();
             if !others.is_empty() {
-                widgets::section(ui, "Auch für diese Zonen übernehmen");
+                widgets::section(ui, tr("Auch für diese Zonen übernehmen", "Also apply to these zones"));
                 for o in others {
                     widgets::check_row(ui, &mut self.also[o], &format!("Zone {o}"), true);
                 }
@@ -1064,38 +1181,71 @@ impl DaliPages {
     }
 
     fn mode_body(&mut self, ui: &mut egui::Ui, c: &mut PageCtx) {
-        widgets::section(ui, "Meldermodus");
-        widgets::option_list(ui, &mut self.m_zones, &[(true, "Zonen".to_string()), (false, "Broadcast".to_string())]);
-        widgets::info(ui, if self.m_zones { "Die Leuchten sind in Zonen eingeteilt; jede Zone hat eigene Einstellungen." } else { "Alle Leuchten am DALI-Bus werden gemeinsam geschaltet." });
-        widgets::section(ui, "Beleuchtungsmodus");
-        widgets::option_list(ui, &mut self.m_llm, &[(false, "Tageslichtsteuerung".to_string()), (true, "Lichtstärkespeicher".to_string())]);
+        widgets::section(ui, tr("Meldermodus", "Detector mode"));
+        widgets::option_list(ui, &mut self.m_zones, &[(true, tr("Zonen", "Zones").to_string()), (false, "Broadcast".to_string())]);
         widgets::info(
             ui,
-            if self.m_llm { "Die Leuchten schalten mit der zuletzt gewählten Helligkeit ein, ohne Regelung auf das Tageslicht." } else { "Die Leuchten regeln ihre Helligkeit nach dem Tageslicht auf den Lux-Wert." },
+            if self.m_zones {
+                tr("Die Leuchten sind in Zonen eingeteilt; jede Zone hat eigene Einstellungen.", "The luminaires are divided into zones; each zone has its own settings.")
+            } else {
+                tr("Alle Leuchten am DALI-Bus werden gemeinsam geschaltet.", "All luminaires on the DALI bus are switched together.")
+            },
+        );
+        widgets::section(ui, tr("Beleuchtungsmodus", "Lighting mode"));
+        widgets::option_list(ui, &mut self.m_llm, &[(false, tr("Tageslichtsteuerung", "Daylight control").to_string()), (true, tr("Lichtstärkespeicher", "Light level memory").to_string())]);
+        widgets::info(
+            ui,
+            if self.m_llm {
+                tr(
+                    "Die Leuchten schalten mit der zuletzt gewählten Helligkeit ein, ohne Regelung auf das Tageslicht.",
+                    "The luminaires switch on at the last chosen brightness, without regulating to the daylight.",
+                )
+            } else {
+                tr("Die Leuchten regeln ihre Helligkeit nach dem Tageslicht auf den Lux-Wert.", "The luminaires regulate their brightness to the lux level according to the daylight.")
+            },
         );
         let d = c.data;
         if self.m_zones != d.zones_mode() {
             ui.add_space(6.0);
-            error_line(ui, "Beim Wechsel des Meldermodus werden Zonen und Taster neu eingerichtet.");
+            error_line(ui, tr("Beim Wechsel des Meldermodus werden Zonen und Taster neu eingerichtet.", "Changing the detector mode sets up zones and push buttons anew."));
         } else if self.m_llm != d.llm() && !d.llm() {
             ui.add_space(6.0);
-            error_line(ui, "Die Melder-Einstellungen werden dabei auf Werkseinstellungen zurückgesetzt.");
+            error_line(ui, tr("Die Melder-Einstellungen werden dabei auf Werkseinstellungen zurückgesetzt.", "The detector settings are reset to factory settings in the process."));
         }
     }
 
     fn count_body(&mut self, ui: &mut egui::Ui, c: &mut PageCtx) {
         let max = max_zones(c.model.kind);
-        let opts: Vec<(u8, String)> = (1..=max).map(|n| (n, plural(n as usize, "Zone", "Zonen"))).collect();
+        let opts: Vec<(u8, String)> = (1..=max).map(|n| (n, n_zones(n as usize))).collect();
         widgets::option_list(ui, &mut self.count, &opts);
         ui.add_space(6.0);
         let d = c.data;
         if d.zones_mode() {
-            widgets::info(ui, &format!("{} am DALI-Bus bekannt. Die Suche findet neue Leuchten; bestehende Zuweisungen bleiben erhalten.", plural(luminaires(d).count(), "Leuchte", "Leuchten")));
+            widgets::info(
+                ui,
+                &trf!(
+                    "{} am DALI-Bus bekannt. Die Suche findet neue Leuchten; bestehende Zuweisungen bleiben erhalten.",
+                    "{} known on the DALI bus. The search finds new luminaires; existing assignments are kept.",
+                    n_luminaires(luminaires(d).count())
+                ),
+            );
         } else {
-            widgets::info(ui, "Der Melder sucht alle Leuchten am DALI-Bus neu. Während der Zuweisung leuchten sie mit fester Helligkeit.");
+            widgets::info(
+                ui,
+                tr(
+                    "Der Melder sucht alle Leuchten am DALI-Bus neu. Während der Zuweisung leuchten sie mit fester Helligkeit.",
+                    "The detector searches for all luminaires on the DALI bus again. During assignment they light up at a fixed brightness.",
+                ),
+            );
         }
         if d.bit(UC_DALI_FUNC2, D2_BURNIN) {
-            widgets::info(ui, "Burn-in läuft: Leuchtstofflampen sollten zuerst 100 Stunden mit voller Leistung einbrennen.");
+            widgets::info(
+                ui,
+                tr(
+                    "Burn-in läuft: Leuchtstofflampen sollten zuerst 100 Stunden mit voller Leistung einbrennen.",
+                    "Burn-in is running: fluorescent lamps should first burn in for 100 hours at full power.",
+                ),
+            );
         }
     }
 
@@ -1104,24 +1254,24 @@ impl DaliPages {
         let count = self.count;
         let un = unassigned(d, &self.overlay, count).len();
         widgets::card(ui, |ui| {
-            ui.label(RichText::new(format!("{} gefunden", plural(luminaires(d).count(), "Leuchte", "Leuchten"))).size(18.0).strong());
-            ui.label(RichText::new(format!("{un} nicht zugewiesene Leuchten")).size(16.0).color(if un > 0 { CORAL } else { widgets::GREY_TEXT() }));
+            ui.label(RichText::new(trf!("{} gefunden", "{} found", n_luminaires(luminaires(d).count()))).size(18.0).strong());
+            ui.label(RichText::new(trf!("{un} nicht zugewiesene Leuchten", "{un} unassigned luminaires")).size(16.0).color(if un > 0 { CORAL } else { widgets::GREY_TEXT() }));
         });
         let mut open = None;
         for z in 1..=count {
             let n = zone_count(d, &self.overlay, count, z);
-            if widgets::nav_card(ui, Icon::Bulb, &format!("Zone {z}"), &[format!("{n} zugewiesene Leuchten")]) {
+            if widgets::nav_card(ui, Icon::Bulb, &format!("Zone {z}"), &[trf!("{n} zugewiesene Leuchten", "{n} assigned luminaires")]) {
                 open = Some(Page::Assign(z));
             }
             ui.add_space(8.0);
         }
         if c.model.kind == Kind::DaliComfort {
             let muz = luminaires(d).filter(|x| x.muz && eff_zone(&self.overlay, count, x).is_some()).count();
-            if widgets::nav_card(ui, Icon::Scenes, "Multizone", &[if muz == 0 { "Nicht verwendet".into() } else { plural(muz, "Leuchte", "Leuchten") }]) {
+            if widgets::nav_card(ui, Icon::Scenes, "Multizone", &[if muz == 0 { tr("Nicht verwendet", "Not used").into() } else { n_luminaires(muz) }]) {
                 open = Some(Page::Muz);
             }
             ui.add_space(8.0);
-            for (r, name, icon) in [(Rel::Hvac, "HLK", Icon::Hvac), (Rel::Cutoff, "Cut-Off", Icon::Clock), (Rel::Light230, "230V-Beleuchtung", Icon::Bulb)] {
+            for (r, name, icon) in [(Rel::Hvac, tr("HLK", "HVAC"), Icon::Hvac), (Rel::Cutoff, "Cut-Off", Icon::Clock), (Rel::Light230, tr("230V-Beleuchtung", "230V lighting"), Icon::Bulb)] {
                 if widgets::nav_card(ui, icon, name, &[relay_text(relay_choice(d, r))]) {
                     open = Some(Page::Relay(r));
                 }
@@ -1130,7 +1280,7 @@ impl DaliPages {
         }
         let mut search = false;
         ui.add_enabled_ui(!busy, |ui| {
-            if widgets::grey_button(ui, "Neue Leuchten suchen") {
+            if widgets::grey_button(ui, tr("Neue Leuchten suchen", "Search for new luminaires")) {
                 search = true;
             }
         });
@@ -1138,7 +1288,7 @@ impl DaliPages {
             return;
         }
         if search {
-            self.start(c, vec![(Flow::Commission { search: 2 }, Patch::Keep)], After::Nothing, "Suche beendet.");
+            self.start(c, vec![(Flow::Commission { search: 2 }, Patch::Keep)], After::Nothing, tr("Suche beendet.", "Search finished."));
         } else if let Some(p) = open {
             match p {
                 Page::Assign(z) if z == count && un > 0 => self.popup = Some(Popup::LastZone(z)),
@@ -1167,12 +1317,12 @@ impl DaliPages {
         };
         // the luminaires that already are (or are now marked) in this zone
         widgets::section(ui, &match zone {
-            Some(z) => format!("In Zone {z}"),
-            None => "In der Multizone".into(),
+            Some(z) => trf!("In Zone {z}", "In zone {z}"),
+            None => tr("In der Multizone", "In the multizone").into(),
         });
         let mine: Vec<&(u8, String, Option<u8>)> = devs.iter().filter(|x| self.sel.contains(&x.0)).collect();
         if mine.is_empty() {
-            widgets::info(ui, "Noch keine Leuchten markiert.");
+            widgets::info(ui, tr("Noch keine Leuchten markiert.", "No luminaires marked yet."));
         }
         for (sa, label, ez) in mine {
             let text = if zone.is_none() { format!("{label}{}", with_zone(*ez)) } else { label.clone() };
@@ -1180,18 +1330,18 @@ impl DaliPages {
         }
         match zone {
             Some(z) => {
-                widgets::section(ui, "Verfügbare Leuchten");
+                widgets::section(ui, tr("Verfügbare Leuchten", "Available luminaires"));
                 let free: Vec<&(u8, String, Option<u8>)> = devs.iter().filter(|x| !self.sel.contains(&x.0) && (x.2.is_none() || x.2 == Some(z))).collect();
                 if free.is_empty() {
-                    widgets::info(ui, "Keine freien Leuchten.");
+                    widgets::info(ui, tr("Keine freien Leuchten.", "No free luminaires."));
                 }
                 for (sa, label, _) in &free {
                     row(ui, *sa, label, false, self.lit.contains(sa));
                 }
                 let others: Vec<&(u8, String, Option<u8>)> = devs.iter().filter(|x| !self.sel.contains(&x.0) && x.2.is_some() && x.2 != Some(z)).collect();
                 if !others.is_empty() {
-                    widgets::section(ui, "In anderen Zonen");
-                    widgets::info(ui, "Setzt du hier einen Haken, wird die Leuchte in diese Zone verschoben.");
+                    widgets::section(ui, tr("In anderen Zonen", "In other zones"));
+                    widgets::info(ui, tr("Setzt du hier einen Haken, wird die Leuchte in diese Zone verschoben.", "If you check a luminaire here, it is moved to this zone."));
                     for (sa, label, ez) in others {
                         row(ui, *sa, &format!("{label}{}", with_zone(*ez)), false, self.lit.contains(sa));
                     }
@@ -1199,31 +1349,31 @@ impl DaliPages {
                 ui.add_space(4.0);
                 ui.add_enabled_ui(!busy, |ui| {
                     ui.horizontal_wrapped(|ui| {
-                        if !free.is_empty() && widgets::grey_button(ui, "Alle freien markieren") {
+                        if !free.is_empty() && widgets::grey_button(ui, tr("Alle freien markieren", "Mark all free")) {
                             check_all = free.iter().map(|x| x.0).collect();
                         }
-                        if !self.lit.is_empty() && widgets::grey_button(ui, "Alle Leuchten aus") {
+                        if !self.lit.is_empty() && widgets::grey_button(ui, tr("Alle Leuchten aus", "All luminaires off")) {
                             lights_out = true;
                         }
                     });
                 });
             }
             None => {
-                widgets::section(ui, "Leuchten in Zonen");
+                widgets::section(ui, tr("Leuchten in Zonen", "Luminaires in zones"));
                 let free: Vec<&(u8, String, Option<u8>)> = devs.iter().filter(|x| !self.sel.contains(&x.0) && x.2.is_some()).collect();
                 if free.is_empty() {
-                    widgets::info(ui, "Keine weiteren Leuchten mit Zone.");
+                    widgets::info(ui, tr("Keine weiteren Leuchten mit Zone.", "No more luminaires with a zone."));
                 }
                 for (sa, label, ez) in free {
                     row(ui, *sa, &format!("{label}{}", with_zone(*ez)), false, self.lit.contains(sa));
                 }
                 let n = devs.iter().filter(|x| x.2.is_none()).count();
                 if n > 0 {
-                    widgets::info(ui, &format!("{} ohne Zone: Weise sie zuerst einer Zone zu.", plural(n, "Leuchte", "Leuchten")));
+                    widgets::info(ui, &trf!("{} ohne Zone: Weise sie zuerst einer Zone zu.", "{} without a zone: assign them to a zone first.", n_luminaires(n)));
                 }
                 if !self.lit.is_empty() {
                     ui.add_enabled_ui(!busy, |ui| {
-                        if widgets::grey_button(ui, "Alle Leuchten aus") {
+                        if widgets::grey_button(ui, tr("Alle Leuchten aus", "All luminaires off")) {
                             lights_out = true;
                         }
                     });
@@ -1261,7 +1411,7 @@ impl DaliPages {
     fn relay_body(&mut self, ui: &mut egui::Ui, c: &mut PageCtx, r: Rel, busy: bool) {
         let d = c.data;
         let count = self.ccount();
-        let mut opts = vec![(RelayChoice::Unused, "Nicht verwendet".to_string()), (RelayChoice::Internal, "Internes Relais".to_string())];
+        let mut opts = vec![(RelayChoice::Unused, relay_text(RelayChoice::Unused)), (RelayChoice::Internal, relay_text(RelayChoice::Internal))];
         let mut in_zones = 0;
         if r != Rel::Light230 {
             let cur = ext_sa(d, r);
@@ -1271,23 +1421,24 @@ impl DaliPages {
                     continue;
                 }
                 if Some(x.sa) == cur || eff_zone(&self.overlay, count, x).is_none() {
-                    opts.push((RelayChoice::External(x.sa), format!("Externes Relais A{}", x.sa)));
+                    opts.push((RelayChoice::External(x.sa), relay_text(RelayChoice::External(x.sa))));
                 } else {
                     in_zones += 1;
                 }
             }
         }
-        widgets::section(ui, "Relais");
+        widgets::section(ui, tr("Relais", "Relay"));
         widgets::option_list(ui, &mut self.rchoice, &opts);
         if r != Rel::Light230 && opts.len() == 2 {
-            widgets::info(ui, &format!("Keine freien DALI-Geräte für ein externes Relais{}.", if in_zones > 0 { " (alle Geräte sind in Zonen)" } else { "" }));
+            let note = if in_zones > 0 { tr(" (alle Geräte sind in Zonen)", " (all devices are in zones)") } else { "" };
+            widgets::info(ui, &trf!("Keine freien DALI-Geräte für ein externes Relais{note}.", "No free DALI devices for an external relay{note}."));
         }
         let saved = relay_choice(d, r);
         if r != Rel::Light230 && saved != RelayChoice::Unused && self.rchoice == saved {
             let mut test = false;
             ui.add_space(4.0);
             ui.add_enabled_ui(!busy, |ui| {
-                if widgets::grey_button(ui, if self.relay_on { "Relais ausschalten" } else { "Relais einschalten" }) {
+                if widgets::grey_button(ui, if self.relay_on { tr("Relais ausschalten", "Switch relay off") } else { tr("Relais einschalten", "Switch relay on") }) {
                     test = true;
                 }
             });
@@ -1303,33 +1454,38 @@ impl DaliPages {
         let ed = self.ed.get_or_insert_with(|| d.clone());
         match r {
             Rel::Hvac => {
-                widgets::section(ui, "Zeiten");
+                widgets::section(ui, tr("Zeiten", "Times"));
                 widgets::card(ui, |ui| {
-                    combo16(ui, "dali_hvon", "Einschaltverzögerung", ed, UC_HVAC_ON, HVAC_ON_S, widgets::fmt_secs);
-                    combo16(ui, "dali_hvoff", "Ausschaltverzögerung", ed, UC_HVAC_OFF, &HVAC_OFF, widgets::fmt_secs);
+                    combo16(ui, "dali_hvon", tr("Einschaltverzögerung", "Switch-on delay"), ed, UC_HVAC_ON, HVAC_ON_S, widgets::fmt_secs);
+                    combo16(ui, "dali_hvoff", tr("Ausschaltverzögerung", "Switch-off delay"), ed, UC_HVAC_OFF, &HVAC_OFF, widgets::fmt_secs);
                 });
             }
             Rel::Cutoff => {
-                widgets::section(ui, "Zeiten");
+                widgets::section(ui, tr("Zeiten", "Times"));
                 widgets::card(ui, |ui| {
-                    combo16(ui, "dali_stby", "Cut-Off Ausschaltverzögerung", ed, UC_STDBY, STDBY_S, widgets::fmt_secs);
+                    combo16(ui, "dali_stby", tr("Cut-Off Ausschaltverzögerung", "Cut-Off switch-off delay"), ed, UC_STDBY, STDBY_S, widgets::fmt_secs);
                 });
-                widgets::info(ui, "Die Zeit beginnt nach der Ausschaltverzögerung und dem Orientierungslicht.");
+                widgets::info(ui, tr("Die Zeit beginnt nach der Ausschaltverzögerung und dem Orientierungslicht.", "The time starts after the switch-off delay and the orientation light."));
             }
             Rel::Light230 => {
                 let o = zone_off(5);
-                widgets::section(ui, "Beleuchtung am internen Relais");
+                widgets::section(ui, tr("Beleuchtung am internen Relais", "Lighting on the internal relay"));
                 widgets::card(ui, |ui| {
-                    combo16(ui, "dali_l5lux", "Erforderter Lux-Wert", ed, o + Z_SETPOINT, &LUX[..12], widgets::fmt_lux);
-                    combo16(ui, "dali_l5off", "Ausschaltverzögerung", ed, o + Z_T_OFF, &TIMER_DALI, widgets::fmt_secs);
+                    combo16(ui, "dali_l5lux", tr("Erforderter Lux-Wert", "Required lux level"), ed, o + Z_SETPOINT, &LUX[..12], widgets::fmt_lux);
+                    combo16(ui, "dali_l5off", tr("Ausschaltverzögerung", "Switch-off delay"), ed, o + Z_T_OFF, &TIMER_DALI, widgets::fmt_secs);
                 });
                 let mut over = ed.zbit(5, ZF_OVEREXP);
-                if widgets::toggle_row(ui, &mut over, "Über Lux-Wert ausschalten", "Licht aus, wenn genug Tageslicht da ist") {
+                if widgets::toggle_row(
+                    ui,
+                    &mut over,
+                    tr("Über Lux-Wert ausschalten", "Switch off above lux level"),
+                    tr("Licht aus, wenn genug Tageslicht da ist", "Light off when there is enough daylight"),
+                ) {
                     ed.set_zbit(5, ZF_OVEREXP, over);
                 }
-                widgets::section(ui, "Geräte einschalten");
+                widgets::section(ui, tr("Geräte einschalten", "Switch-on behavior"));
                 let mut auto = ed.zbit(5, ZF_AUTO_ON);
-                if widgets::option_list(ui, &mut auto, &[(true, "Licht EIN und AUS".to_string()), (false, "Licht nur AUS".to_string())]) {
+                if widgets::option_list(ui, &mut auto, &[(true, tr("Licht EIN und AUS", "Light ON and OFF").to_string()), (false, tr("Licht nur AUS", "Light OFF only").to_string())]) {
                     ed.set_zbit(5, ZF_AUTO_ON, auto);
                 }
             }
@@ -1338,16 +1494,22 @@ impl DaliPages {
 
     fn copy_body(&mut self, ui: &mut egui::Ui, c: &mut PageCtx) {
         let used = c.data.used_zones();
-        widgets::section(ui, "Von Zone");
+        widgets::section(ui, tr("Von Zone", "From zone"));
         let opts: Vec<(usize, String)> = used.iter().map(|&z| (z, format!("Zone {z} · {}", light_short(c.data, z)))).collect();
         if widgets::option_list(ui, &mut self.src, &opts) {
             self.targets = [false; 5];
         }
-        widgets::section(ui, "Nach Zone");
+        widgets::section(ui, tr("Nach Zone", "To zone"));
         for &z in used.iter().filter(|&&z| z != self.src) {
             widgets::check_row(ui, &mut self.targets[z], &format!("Zone {z}"), true);
         }
-        widgets::info(ui, "Kopiert werden Lux-Wert, Einschalthelligkeit, Einschaltverhalten, Ausschaltverzögerung und Orientierungslicht.");
+        widgets::info(
+            ui,
+            tr(
+                "Kopiert werden Lux-Wert, Einschalthelligkeit, Einschaltverhalten, Ausschaltverzögerung und Orientierungslicht.",
+                "Copied are lux level, switch-on level, switch-on behavior, switch-off delay and orientation light.",
+            ),
+        );
     }
 
     fn desk_body(&mut self, ui: &mut egui::Ui, c: &mut PageCtx, busy: bool) {
@@ -1367,7 +1529,7 @@ impl DaliPages {
 
     fn desk_zone_body(&mut self, ui: &mut egui::Ui, c: &mut PageCtx, busy: bool) {
         widgets::card(ui, |ui| {
-            for (label, txt) in [("Wenn die Leuchten AUS sind", &mut self.off_txt), ("Wenn die Leuchten EIN sind", &mut self.on_txt)] {
+            for (label, txt) in [(tr("Wenn die Leuchten AUS sind", "When the luminaires are OFF"), &mut self.off_txt), (tr("Wenn die Leuchten EIN sind", "When the luminaires are ON"), &mut self.on_txt)] {
                 ui.horizontal(|ui| {
                     widgets::form_label(ui, label);
                     ui.add(egui::TextEdit::singleline(txt).desired_width(120.0));
@@ -1378,43 +1540,49 @@ impl DaliPages {
         if let Err(e) = desk_values(&self.off_txt, &self.on_txt) {
             error_line(ui, &e);
         }
-        widgets::info(ui, "Beim Speichern schaltet der Melder alle Leuchten aus und wieder ein, um die Werte zu übernehmen.");
-        widgets::section(ui, "Zum Messen");
+        widgets::info(
+            ui,
+            tr(
+                "Beim Speichern schaltet der Melder alle Leuchten aus und wieder ein, um die Werte zu übernehmen.",
+                "When saving, the detector switches all luminaires off and on again to apply the values.",
+            ),
+        );
+        widgets::section(ui, tr("Zum Messen", "For measuring"));
         self.switch_zone(ui, c, 10, busy);
     }
 
     fn params_body(&mut self, ui: &mut egui::Ui) {
         let pv = &mut self.pv;
-        widgets::section(ui, "Lichtstärke");
+        widgets::section(ui, tr("Lichtstärke", "Light level"));
         widgets::card(ui, |ui| {
-            widgets::pct_slider(ui, "Maximale Lichtstärke", &mut pv.max, 1, 100);
-            widgets::pct_slider(ui, "Minimale Lichtstärke", &mut pv.min, 1, 100);
+            widgets::pct_slider(ui, tr("Maximale Lichtstärke", "Maximum light level"), &mut pv.max, 1, 100);
+            widgets::pct_slider(ui, tr("Minimale Lichtstärke", "Minimum light level"), &mut pv.min, 1, 100);
         });
         if !pv.valid() {
-            error_line(ui, "Die minimale Lichtstärke darf nicht über der maximalen liegen.");
+            error_line(ui, tr("Die minimale Lichtstärke darf nicht über der maximalen liegen.", "The minimum light level must not be above the maximum."));
         }
-        widgets::section(ui, "Einschaltlichtstärke");
-        widgets::check_row(ui, &mut pv.power_last, "Letzte Lichtstärke verwenden", true);
+        widgets::section(ui, tr("Einschaltlichtstärke", "Switch-on light level"));
+        widgets::check_row(ui, &mut pv.power_last, tr("Letzte Lichtstärke verwenden", "Use last light level"), true);
         if !pv.power_last {
             widgets::card(ui, |ui| {
-                widgets::pct_slider(ui, "Einschaltlichtstärke", &mut pv.power, 0, 100);
+                widgets::pct_slider(ui, tr("Einschaltlichtstärke", "Switch-on light level"), &mut pv.power, 0, 100);
             });
         }
-        widgets::section(ui, "Lichtstärke bei Systemfehler");
-        widgets::check_row(ui, &mut pv.fail_last, "Letzte Lichtstärke beibehalten", true);
+        widgets::section(ui, tr("Lichtstärke bei Systemfehler", "Light level on system failure"));
+        widgets::check_row(ui, &mut pv.fail_last, tr("Letzte Lichtstärke beibehalten", "Keep last light level"), true);
         if !pv.fail_last {
             widgets::card(ui, |ui| {
-                widgets::pct_slider(ui, "Lichtstärke bei Systemfehler", &mut pv.fail, 0, 100);
+                widgets::pct_slider(ui, tr("Lichtstärke bei Systemfehler", "Light level on system failure"), &mut pv.fail, 0, 100);
             });
         }
-        widgets::section(ui, "Überblenden");
+        widgets::section(ui, tr("Überblenden", "Fading"));
         widgets::card(ui, |ui| {
             let times: Vec<u8> = (0..=15).collect();
-            widgets::combo(ui, "dali_fadet", "Überblendzeit", &mut pv.fade_time, &times, fade_time_text);
+            widgets::combo(ui, "dali_fadet", tr("Überblendzeit", "Fade time"), &mut pv.fade_time, &times, fade_time_text);
             let rates: Vec<u8> = (1..=15).collect();
-            widgets::combo(ui, "dali_fader", "Überblendrate", &mut pv.fade_rate, &rates, fade_rate_text);
+            widgets::combo(ui, "dali_fader", tr("Überblendrate", "Fade rate"), &mut pv.fade_rate, &rates, fade_rate_text);
         });
-        widgets::info(ui, "Die Prozentwerte werden in DALI-Werte von 0 bis 254 umgerechnet.");
+        widgets::info(ui, tr("Die Prozentwerte werden in DALI-Werte von 0 bis 254 umgerechnet.", "The percentages are converted to DALI values from 0 to 254."));
     }
 }
 

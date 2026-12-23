@@ -5,6 +5,7 @@
 
 use crate::flows::{Block, Flow, FlowMsg};
 use crate::graphics;
+use crate::i18n::tr;
 use crate::pages::{AppRequest, PageCtx, Pages};
 use crate::sensor::{DemoSensor, SensorData};
 use crate::theme::*;
@@ -25,20 +26,23 @@ pub enum Kind {
 impl Kind {
     pub fn label(self) -> &'static str {
         match self {
-            Kind::Master230 => "230 V Master",
-            Kind::Slave230 => "230 V Nebenmelder",
-            Kind::DaliStandard => "DALI-2 Master Standard",
-            Kind::DaliBms => "DALI-2 Nebenmelder / GLT",
-            Kind::DaliComfort => "DALI-2 Master Komfort",
+            Kind::Master230 => tr("230 V Master", "230 V master"),
+            Kind::Slave230 => tr("230 V Nebenmelder", "230 V secondary detector"),
+            Kind::DaliStandard => tr("DALI-2 Master Standard", "DALI-2 master standard"),
+            Kind::DaliBms => tr("DALI-2 Nebenmelder / GLT", "DALI-2 secondary detector / BMS"),
+            Kind::DaliComfort => tr("DALI-2 Master Komfort", "DALI-2 master comfort"),
         }
     }
     /// Wording of the original's detector list ("P41MR, 230 V detector, secondary detector").
     pub fn list_label(self, short: &str, channels: u8) -> String {
         match self {
-            Kind::Master230 => format!("{short}, 230-V-Melder, {} {}, Master", channels, if channels > 1 { "Kanäle" } else { "Kanal" }),
-            Kind::Slave230 => format!("{short}, 230-V-Melder, Nebenmelder"),
-            Kind::DaliStandard | Kind::DaliComfort => format!("{short}, DALI-2, Master"),
-            Kind::DaliBms => format!("{short}, DALI-2, Nebenmelder und GLT"),
+            Kind::Master230 => {
+                let ch = if channels > 1 { tr("Kanäle", "channels") } else { tr("Kanal", "channel") };
+                trf!("{short}, 230-V-Melder, {} {}, Master", "{short}, 230 V detector, {} {}, master", channels, ch)
+            }
+            Kind::Slave230 => trf!("{short}, 230-V-Melder, Nebenmelder", "{short}, 230 V detector, secondary detector"),
+            Kind::DaliStandard | Kind::DaliComfort => trf!("{short}, DALI-2, Master", "{short}, DALI-2, master"),
+            Kind::DaliBms => trf!("{short}, DALI-2, Nebenmelder und GLT", "{short}, DALI-2, secondary detector and BMS"),
         }
     }
     pub fn is_dali(self) -> bool {
@@ -79,22 +83,22 @@ pub enum Tab {
 impl Tab {
     fn label(self) -> &'static str {
         match self {
-            Tab::Channels => "Kanäle",
-            Tab::DaliSettings => "Einstellungen",
-            Tab::FineTuning => "Feinabstimmung",
-            Tab::Buttons => "Taster",
-            Tab::Functions => "Funktionen",
+            Tab::Channels => tr("Kanäle", "Channels"),
+            Tab::DaliSettings => tr("Einstellungen", "Settings"),
+            Tab::FineTuning => tr("Feinabstimmung", "Fine tuning"),
+            Tab::Buttons => tr("Taster", "Buttons"),
+            Tab::Functions => tr("Funktionen", "Functions"),
             Tab::Info => "Info",
-            Tab::WalkTest => "Gehtest",
+            Tab::WalkTest => tr("Gehtest", "Walk test"),
         }
     }
     /// Line under the tabs, like the original's "Define the settings for the detector".
     fn subtitle(self) -> &'static str {
         match self {
-            Tab::Channels | Tab::DaliSettings => "Lege die Einstellungen für den Melder fest",
-            Tab::FineTuning => "Wähle die Einstellung, die du feinabstimmen möchtest",
-            Tab::Buttons => "Lege fest, was die Taster bewirken",
-            Tab::Functions => "Wähle eine Zusatzfunktion des Melders",
+            Tab::Channels | Tab::DaliSettings => tr("Lege die Einstellungen für den Melder fest", "Define the settings for the detector"),
+            Tab::FineTuning => tr("Wähle die Einstellung, die du feinabstimmen möchtest", "Choose the setting you want to fine-tune"),
+            Tab::Buttons => tr("Lege fest, was die Taster bewirken", "Define what the buttons do"),
+            Tab::Functions => tr("Wähle eine Zusatzfunktion des Melders", "Choose an additional function of the detector"),
             Tab::Info | Tab::WalkTest => "",
         }
     }
@@ -109,7 +113,9 @@ pub const LUX: [u32; 13] = [20, 50, 100, 150, 200, 300, 400, 500, 750, 1000, 150
 pub const LIGHT_LEVELS: [u8; 12] = [0, 1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
 pub const FADE_TIME_S: [f32; 15] = [0.7, 1.0, 1.4, 2.0, 2.8, 4.0, 5.7, 8.0, 11.3, 16.0, 22.6, 32.0, 45.3, 64.0, 90.5];
 pub const FADE_RATE: [f32; 15] = [358.0, 253.0, 179.0, 127.0, 89.4, 63.3, 44.7, 31.6, 22.4, 15.8, 11.2, 7.9, 5.6, 4.0, 2.8];
-pub const SENS_NAMES: [&str; 5] = ["Aus", "Minimum", "Niedrig", "Hoch", "Maximum"];
+pub fn sens_names() -> [&'static str; 5] {
+    [tr("Aus", "Off"), tr("Minimum", "Minimum"), tr("Niedrig", "Low"), tr("Hoch", "High"), tr("Maximum", "Maximum")]
+}
 pub const WALKTEST_LIGHT_ON_S: f64 = 5.0;
 pub const NAME_MAX: usize = 13;
 /// Calm list of real detectors (rebuild choice, not from the original).
@@ -119,17 +125,17 @@ const CALM_MARGIN_DB: f32 = 6.0;
 
 pub fn fmt_duration(s: u32) -> String {
     match s {
-        0 => "Deaktiviert".into(),
-        65533 => "Impuls alle 20 s".into(),
-        65534 => "Impuls jede Minute".into(),
-        65535 => "Unendlich".into(),
+        0 => tr("Deaktiviert", "Disabled").into(),
+        65533 => tr("Impuls alle 20 s", "Pulse every 20 s").into(),
+        65534 => tr("Impuls jede Minute", "Pulse every minute").into(),
+        65535 => tr("Unendlich", "Infinite").into(),
         s if s < 60 => format!("{s} s"),
         s => format!("{} min", s / 60),
     }
 }
 
 pub fn fmt_lux(l: u32) -> String {
-    if l == 65535 { "Keine Tageslichtsteuerung".into() } else { format!("{l} lx") }
+    if l == 65535 { tr("Keine Tageslichtsteuerung", "No daylight control").into() } else { format!("{l} lx") }
 }
 
 /// Radius share of the nominal range for a sensitivity step (estimated).
@@ -235,6 +241,10 @@ impl Model {
     pub fn list_label(&self) -> String {
         self.kind.list_label(self.short, self.channels)
     }
+    /// Mounting type in the language shown (`mount` itself stays German data).
+    pub fn mount_text(&self) -> &'static str {
+        crate::catalog::mount_text(self.mount)
+    }
 }
 
 #[derive(Clone)]
@@ -328,16 +338,25 @@ enum Detail {
 impl Detail {
     fn title(self) -> String {
         match self {
-            Detail::Channel(c) => format!("Kanal {}", c + 1),
-            Detail::Lux => "Luxwert".into(),
-            Detail::Sensitivity => "Empfindlichkeit".into(),
+            Detail::Channel(c) => trf!("Kanal {}", "Channel {}", c + 1),
+            Detail::Lux => tr("Luxwert", "Lux level").into(),
+            Detail::Sensitivity => tr("Empfindlichkeit", "Sensitivity").into(),
         }
+    }
+    /// Help topic (help.rs finds it by German title words, so always the German title).
+    fn help_key(self) -> &'static str {
+        let de = match self {
+            Detail::Channel(c) => format!("Kanal {}", c + 1),
+            Detail::Lux => "Luxwert".to_string(),
+            Detail::Sensitivity => "Empfindlichkeit".to_string(),
+        };
+        crate::help::key_for_title(&de)
     }
     fn intro(self) -> &'static str {
         match self {
-            Detail::Channel(_) => "Lege fest, wann der Kanal einschaltet und wie lange er nachläuft.",
-            Detail::Lux => "Unterhalb dieses Luxwerts schaltet der Melder das Licht ein.",
-            Detail::Sensitivity => "Stelle die Empfindlichkeit für jeden Sektor des Erfassungsbereichs ein.",
+            Detail::Channel(_) => tr("Lege fest, wann der Kanal einschaltet und wie lange er nachläuft.", "Define when the channel switches on and how long it stays on."),
+            Detail::Lux => tr("Unterhalb dieses Luxwerts schaltet der Melder das Licht ein.", "The detector switches the light on below this lux level."),
+            Detail::Sensitivity => tr("Stelle die Empfindlichkeit für jeden Sektor des Erfassungsbereichs ein.", "Set the sensitivity for each sector of the detection area."),
         }
     }
 }
@@ -470,7 +489,7 @@ impl DetectorTool {
             selected: None,
             requests: Vec::new(),
             real_found: Vec::new(),
-            real_status: "Suche wird gestartet…".into(),
+            real_status: tr("Suche wird gestartet…", "Starting search…").into(),
             show_unknown: false,
             manual_mac: String::new(),
             manual_model: 0,
@@ -519,14 +538,14 @@ impl DetectorTool {
             if self.busy.is_some() {
                 break;
             }
-            self.busy = Some((op.clone(), "Bitte warten…".into(), 0.0));
+            self.busy = Some((op.clone(), tr("Bitte warten…", "Please wait…").into(), 0.0));
             self.busy_dev = Some(i);
             match (&self.devices[i].real, &self.devices[i].sim) {
                 (Some(_), _) => self.requests.push(crate::ble::Cmd::DetFlow { op, flow, data }),
                 (None, Some(sim)) => crate::flows::spawn_demo(sim.clone(), op, flow, data, self.flow_tx.clone(), ctx.clone()),
                 (None, None) => {
                     self.busy = None;
-                    self.done.push((op, Err("Kein Melder verbunden.".into())));
+                    self.done.push((op, Err(tr("Kein Melder verbunden.", "No detector connected.").into())));
                 }
             }
         }
@@ -677,7 +696,7 @@ impl DetectorTool {
     }
 
     fn telegram(&mut self, now: f64, ty: u16, name: &str) {
-        self.log.push(LogLine { t: now, text: format!("→ Telegramm {ty} ({name})") });
+        self.log.push(LogLine { t: now, text: trf!("→ Telegramm {ty} ({name})", "→ Telegram {ty} ({name})") });
     }
 
     pub fn ui(&mut self, ui: &mut egui::Ui) {
@@ -712,25 +731,25 @@ impl DetectorTool {
                     let (r, _) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::hover());
                     ui.painter().circle_filled(r.center(), 20.0, CARD_HI());
                     graphics::lock(ui.painter(), r.center(), AMBER);
-                    ui.label(title("Melder entsperren", 24.0));
-                    ui.label(RichText::new(format!("{name} ist mit einem PIN-Code geschützt.")).color(MUTED()));
+                    ui.label(title(tr("Melder entsperren", "Unlock detector"), 24.0));
+                    ui.label(RichText::new(trf!("{name} ist mit einem PIN-Code geschützt.", "{name} is protected with a PIN code.")).color(MUTED()));
                     ui.add_space(8.0);
-                    let r = ui.add(egui::TextEdit::singleline(&mut self.pin_input).hint_text("Vierstelliger PIN-Code").password(true).desired_width(180.0).horizontal_align(egui::Align::Center));
+                    let r = ui.add(egui::TextEdit::singleline(&mut self.pin_input).hint_text(tr("Vierstelliger PIN-Code", "Four-digit PIN code")).password(true).desired_width(180.0).horizontal_align(egui::Align::Center));
                     self.pin_input.retain(|c| c.is_ascii_digit());
                     self.pin_input.truncate(4);
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
-                        if ui.button("Abbrechen").clicked() {
+                        if ui.button(tr("Abbrechen", "Cancel")).clicked() {
                             self.real_target = None;
                             self.screen = Screen::Scan;
                         }
                         let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                        if ui.add_enabled(self.pin_input.len() == 4, pill("Verbinden").min_size(vec2(160.0, 40.0))).clicked() || (enter && self.pin_input.len() == 4) {
+                        if ui.add_enabled(self.pin_input.len() == 4, pill(tr("Verbinden", "Connect")).min_size(vec2(160.0, 40.0))).clicked() || (enter && self.pin_input.len() == 4) {
                             let pin = self.pin_input.clone();
                             if let Some(t) = self.real_target.as_mut() {
                                 t.3 = Some(pin.clone());
                                 self.requests.push(crate::ble::Cmd::DetConnect { id: t.0.id.clone(), pin: pin.parse().ok() });
-                                self.real_busy = Some("Verbinde…".into());
+                                self.real_busy = Some(tr("Verbinde…", "Connecting…").into());
                             }
                             self.screen = Screen::Scan;
                         }
@@ -765,7 +784,7 @@ impl DetectorTool {
                                 let (kind, ch) = (d.model.kind, d.model.channels);
                                 crate::niko::config_from_bytes(&d.data.uc, kind, ch, &mut d.saved);
                                 d.edit = d.saved.clone();
-                                self.log.push(LogLine { t: now, text: "← Melderdaten gelesen".into() });
+                                self.log.push(LogLine { t: now, text: tr("← Melderdaten gelesen", "← Detector data read").into() });
                             }
                             "transfer" => {
                                 let d = &mut self.devices[i];
@@ -774,7 +793,7 @@ impl DetectorTool {
                                 let keep = d.saved.name.clone();
                                 d.saved = d.edit.clone();
                                 d.saved.name = keep;
-                                self.status = Some(("Einstellungen übertragen (ACK).".into(), true, now));
+                                self.status = Some((tr("Einstellungen übertragen (ACK).", "Settings transferred (ACK).").into(), true, now));
                                 self.log.push(LogLine { t: now, text: "← ACK".into() });
                                 if rename {
                                     let payload = crate::niko::name_payload(d.model.short_id, &new_name);
@@ -789,7 +808,7 @@ impl DetectorTool {
                             "rename" => {
                                 let d = &mut self.devices[i];
                                 d.saved.name = d.edit.name.clone();
-                                self.status = Some(("Name übertragen.".into(), true, now));
+                                self.status = Some((tr("Name übertragen.", "Name transferred.").into(), true, now));
                             }
                             "pin_off" | "factory" => {
                                 let d = &mut self.devices[i];
@@ -856,7 +875,10 @@ impl DetectorTool {
                 self.devices.retain(|d| d.real.is_none());
                 self.devices.push(dev);
                 let i = self.devices.len() - 1;
-                self.log.push(LogLine { t: now, text: format!("← Melder verbunden, Firmware {}", info.sw_text) });
+                // the list under Info starts fresh with this real detector
+                // (no lines left over from demo detectors)
+                self.log.clear();
+                self.log.push(LogLine { t: now, text: trf!("← Melder verbunden, Firmware {}", "← Detector connected, firmware {}", info.sw_text) });
                 self.walk = WalkTest::default();
                 self.open_first_dashboard(i);
                 // read everything else (profile, buttons, DALI bus …) like the original
@@ -885,7 +907,7 @@ impl DetectorTool {
                                 d.saved.name = keep_name;
                                 self.requests.push(crate::ble::Cmd::DetRename { short_id: d.model.short_id, name: d.edit.name.clone() });
                             }
-                            self.status = Some(("Einstellungen übertragen (ACK).".into(), true, now));
+                            self.status = Some((tr("Einstellungen übertragen (ACK).", "Settings transferred (ACK).").into(), true, now));
                             let n = d.saved.name.clone();
                             if !self.configured.contains(&n) {
                                 self.configured.push(n);
@@ -893,18 +915,18 @@ impl DetectorTool {
                         }
                         "rename" => {
                             d.saved.name = d.edit.name.clone();
-                            self.status = Some(("Name übertragen.".into(), true, now));
+                            self.status = Some((tr("Name übertragen.", "Name transferred.").into(), true, now));
                         }
                         "reset" => {
                             let mut c = d.saved.clone();
                             crate::niko::config_from_bytes(&d.data.uc, d.model.kind, d.model.channels, &mut c);
                             d.saved = c.clone();
                             d.edit = c;
-                            self.status = Some(("Melder auf Werkseinstellungen zurückgesetzt.".into(), true, now));
+                            self.status = Some((tr("Melder auf Werkseinstellungen zurückgesetzt.", "Detector reset to factory settings.").into(), true, now));
                         }
                         "pin" => {
                             d.saved.pin = d.edit.pin.clone();
-                            self.status = Some(("PIN-Code geändert.".into(), true, now));
+                            self.status = Some((tr("PIN-Code geändert.", "PIN code changed.").into(), true, now));
                         }
                         _ => {}
                     }
@@ -968,11 +990,11 @@ impl DetectorTool {
         let mut others: Vec<crate::ble::Found> = self.real_found.iter().filter(|f| !known.iter().any(|(k, _, _)| k.id == f.id)).cloned().collect();
         others.sort_by_key(|f| -(f.rssi.unwrap_or(-127) as i32));
         ui.add_space(10.0);
-        ui.label(title(format!("Weitere Bluetooth®-Geräte in Reichweite ({})", others.len()), title_size(ui, 20.0)));
-        ui.label(RichText::new("Geräte, die nicht als Melder erkannt werden. Niko-Geräte (Adresse 10:B9:F7…) sind markiert.").color(MUTED()));
+        ui.label(title(trf!("Weitere Bluetooth®-Geräte in Reichweite ({})", "More Bluetooth® devices in range ({})", others.len()), title_size(ui, 20.0)));
+        ui.label(RichText::new(tr("Geräte, die nicht als Melder erkannt werden. Niko-Geräte (Adresse 10:B9:F7…) sind markiert.", "Devices not recognized as detectors. Niko devices (address 10:B9:F7…) are highlighted.")).color(MUTED()));
         ui.add_space(6.0);
         if others.is_empty() {
-            ui.label(RichText::new("Keine weiteren Geräte gefunden.").color(MUTED()));
+            ui.label(RichText::new(tr("Keine weiteren Geräte gefunden.", "No other devices found.")).color(MUTED()));
         }
         for f in others {
             let niko = f.address.to_uppercase().starts_with("10:B9:F7") || f.manufacturer.iter().any(|(_, d)| d.windows(3).any(|w| w == [0x10, 0xB9, 0xF7]));
@@ -982,20 +1004,20 @@ impl DetectorTool {
                     let (r, _) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::hover());
                     graphics::detector_line_icon(ui.painter(), r.center(), if niko { AMBER_TEXT() } else { MUTED() }, f.rssi.unwrap_or(-90) as i32);
                     ui.vertical(|ui| {
-                        ui.label(RichText::new(if f.name.is_empty() { "(ohne Namen)" } else { f.name.as_str() }).size(17.0).color(TEXT()));
+                        ui.label(RichText::new(if f.name.is_empty() { tr("(ohne Namen)", "(no name)") } else { f.name.as_str() }).size(17.0).color(TEXT()));
                         ui.label(RichText::new(format!("{} · {} dBm", f.address, f.rssi.unwrap_or(0))).color(MUTED()));
                         if niko {
-                            ui.label(RichText::new("Niko-Gerät – Werbedaten nicht als Melder erkannt").color(AMBER_TEXT()));
+                            ui.label(RichText::new(tr("Niko-Gerät – Werbedaten nicht als Melder erkannt", "Niko device – advertisement not recognized as a detector")).color(AMBER_TEXT()));
                         }
                         for (cid, d) in f.manufacturer.iter().take(2) {
                             let hex: Vec<String> = d.iter().take(26).map(|b| format!("{b:02X}")).collect();
-                            ui.add(egui::Label::new(RichText::new(format!("Hersteller 0x{cid:04X}: {}{}", hex.join(" "), if d.len() > 26 { " …" } else { "" })).monospace().small().color(MUTED())).wrap());
+                            ui.add(egui::Label::new(RichText::new(trf!("Hersteller 0x{cid:04X}: {}{}", "Manufacturer 0x{cid:04X}: {}{}", hex.join(" "), if d.len() > 26 { " …" } else { "" })).monospace().small().color(MUTED())).wrap());
                         }
                         if !f.services.is_empty() {
-                            ui.label(RichText::new(format!("{} Dienst(e)", f.services.len())).small().color(MUTED()));
+                            ui.label(RichText::new(trf!("{} Dienst(e)", "{} service(s)", f.services.len())).small().color(MUTED()));
                         }
                         let busy = self.real_busy.is_some();
-                        if ui.add_enabled(!busy, egui::Button::new(RichText::new("Verbinden").size(15.0)).fill(CARD_HI()).corner_radius(18.0).min_size(vec2(130.0, 34.0))).on_hover_text("Mit dem oben gewählten Melder-Typ verbinden").clicked() {
+                        if ui.add_enabled(!busy, egui::Button::new(RichText::new(tr("Verbinden", "Connect")).size(15.0)).fill(CARD_HI()).corner_radius(18.0).min_size(vec2(130.0, 34.0))).on_hover_text(tr("Mit dem oben gewählten Melder-Typ verbinden", "Connect using the detector type selected above")).clicked() {
                             let mac = crate::niko::advert_of(&f.name, &f.manufacturer).map(|a| a.mac).filter(|m| !m.is_empty()).unwrap_or(f.address.clone());
                             // known short ID in the advertisement: preselect that type
                             if let Some(a) = crate::niko::advert_of(&f.name, &f.manufacturer) {
@@ -1021,17 +1043,17 @@ impl DetectorTool {
         ui.add_space(10.0);
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(title("Mit Gerät verbinden (MAC-Adresse)", title_size(ui, 20.0)));
-            ui.label(RichText::new("Für Melder, die nicht in der Liste erscheinen: MAC-Adresse eingeben oder unten bei einem Gerät „Verbinden“ wählen, dann den Melder-Typ angeben.").color(MUTED()));
+            ui.label(title(tr("Mit Gerät verbinden (MAC-Adresse)", "Connect to device (MAC address)"), title_size(ui, 20.0)));
+            ui.label(RichText::new(tr("Für Melder, die nicht in der Liste erscheinen: MAC-Adresse eingeben oder unten bei einem Gerät „Verbinden“ wählen, dann den Melder-Typ angeben.", "For detectors that do not appear in the list: enter the MAC address or choose “Connect” on a device below, then select the detector type.")).color(MUTED()));
             ui.add_space(6.0);
             let field_w = |ui: &egui::Ui, max: f32| ui.available_width().clamp(100.0, max);
             ui.horizontal(|ui| {
-                crate::widgets::form_label(ui, "MAC-Adresse");
+                crate::widgets::form_label(ui, tr("MAC-Adresse", "MAC address"));
                 let w = field_w(ui, 240.0);
                 ui.add(egui::TextEdit::singleline(&mut self.manual_mac).hint_text("10:B9:F7:14:F7:60").background_color(CARD_HI()).desired_width(w));
             });
             ui.horizontal(|ui| {
-                crate::widgets::form_label(ui, "Melder-Typ");
+                crate::widgets::form_label(ui, tr("Melder-Typ", "Detector type"));
                 let cur = models.get(self.manual_model).map(|m| if phone { format!("{} · {}", m.short, m.article) } else { format!("{} · {}", m.list_label(), m.article) }).unwrap_or_default();
                 let w = field_w(ui, 420.0);
                 egui::ComboBox::from_id_salt("manual_model").width(w).height(360.0).selected_text(cur).show_ui(ui, |ui| {
@@ -1041,29 +1063,29 @@ impl DetectorTool {
                 });
             });
             ui.horizontal(|ui| {
-                crate::widgets::form_label(ui, "PIN (falls gesetzt)");
+                crate::widgets::form_label(ui, tr("PIN (falls gesetzt)", "PIN (if set)"));
                 let w = field_w(ui, 140.0);
-                ui.add(egui::TextEdit::singleline(&mut self.manual_pin).hint_text("ohne PIN").password(true).background_color(CARD_HI()).desired_width(w));
+                ui.add(egui::TextEdit::singleline(&mut self.manual_pin).hint_text(tr("ohne PIN", "no PIN")).password(true).background_color(CARD_HI()).desired_width(w));
                 self.manual_pin.retain(|c| c.is_ascii_digit());
                 self.manual_pin.truncate(4);
             });
             ui.add_space(6.0);
             let mac = normalize_mac(&self.manual_mac);
             ui.horizontal_wrapped(|ui| {
-                if ui.add_enabled(mac.is_some() && self.real_busy.is_none(), pill("Verbinden")).clicked() {
+                if ui.add_enabled(mac.is_some() && self.real_busy.is_none(), pill(tr("Verbinden", "Connect"))).clicked() {
                     self.pending_mac = mac.clone();
                 }
-                if self.pending_mac.is_some() && ui.button("Abbrechen").clicked() {
+                if self.pending_mac.is_some() && ui.button(tr("Abbrechen", "Cancel")).clicked() {
                     self.pending_mac = None;
                 }
             });
             if !self.manual_mac.trim().is_empty() && mac.is_none() {
-                ui.label(RichText::new("Bitte 12 Hex-Ziffern eingeben, z. B. 10:B9:F7:14:F7:60.").color(CORAL));
+                ui.label(RichText::new(tr("Bitte 12 Hex-Ziffern eingeben, z. B. 10:B9:F7:14:F7:60.", "Please enter 12 hex digits, e.g. 10:B9:F7:14:F7:60.")).color(CORAL));
             }
             if let Some(p) = &self.pending_mac {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label(RichText::new(format!("Warte, bis {p} in Reichweite gefunden wird …")).color(AMBER_TEXT()));
+                    ui.label(RichText::new(trf!("Warte, bis {p} in Reichweite gefunden wird …", "Waiting for {p} to be found in range …")).color(AMBER_TEXT()));
                 });
             }
         });
@@ -1106,7 +1128,7 @@ impl DetectorTool {
         let pin = if self.manual_pin.len() == 4 { Some(self.manual_pin.clone()) } else { None };
         self.requests.push(crate::ble::Cmd::DetConnect { id: f.id.clone(), pin: pin.as_deref().and_then(|p| p.parse().ok()) });
         self.real_target = Some((f, a, m, pin));
-        self.real_busy = Some(format!("Verbinde mit {mac}…"));
+        self.real_busy = Some(trf!("Verbinde mit {mac}…", "Connecting to {mac}…"));
     }
 
     fn real_ui(&mut self, ui: &mut egui::Ui, now: f64) {
@@ -1121,7 +1143,7 @@ impl DetectorTool {
         } else if !self.real_status.is_empty() {
             ui.add(egui::Label::new(RichText::new(&self.real_status).color(MUTED())).wrap());
         }
-        ui.checkbox(&mut self.show_unknown, "Unbekannte Geräte zeigen");
+        ui.checkbox(&mut self.show_unknown, tr("Unbekannte Geräte zeigen", "Show unknown devices"));
         ui.add_space(6.0);
         let mut list: Vec<(crate::ble::Found, crate::niko::Advert, Option<Model>)> = self
             .real_found
@@ -1139,7 +1161,7 @@ impl DetectorTool {
         let order = &self.real_order;
         list.sort_by_key(|(f, _, _)| order.iter().position(|k| *k == format!("{:?}", f.id)).unwrap_or(usize::MAX));
         if list.is_empty() {
-            ui.label(RichText::new("Noch kein Bluetooth®-Melder gefunden. Der Melder muss eingeschaltet und in Reichweite sein.").color(MUTED()));
+            ui.label(RichText::new(tr("Noch kein Bluetooth®-Melder gefunden. Der Melder muss eingeschaltet und in Reichweite sein.", "No Bluetooth® detector found yet. The detector must be switched on and in range.")).color(MUTED()));
         }
         let mut connect = None;
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -1165,7 +1187,7 @@ impl DetectorTool {
                 let tx = rect.left() + g.text_x;
                 let (t1, t2) = match m {
                     Some(m) => (m.list_label(), if a.name.is_empty() { m.article.to_string() } else { format!("{} · {}", a.name, m.article) }),
-                    None => ("Melder im Bootloader".to_string(), "Bitte über „Firmware-Update“ fertig aktualisieren".to_string()),
+                    None => (tr("Melder im Bootloader", "Detector in bootloader").to_string(), tr("Bitte über „Firmware-Update“ fertig aktualisieren", "Please finish updating via “Firmware update”").to_string()),
                 };
                 p.text(pos2(tx, rect.top() + 26.0), Align2::LEFT_TOP, t1, FontId::proportional(g.f1), if sel { ON_AMBER } else { TEXT() });
                 p.text(pos2(tx, rect.top() + 56.0), Align2::LEFT_TOP, t2, FontId::proportional(g.f2), if sel { ON_AMBER } else { MUTED() });
@@ -1178,7 +1200,7 @@ impl DetectorTool {
                     let br = egui::Rect::from_min_size(pos2(rect.right() - 170.0, rect.bottom() - 60.0), vec2(150.0, 44.0));
                     let bresp = ui.interact(br, ui.id().with(("rconnect", &key)), Sense::click());
                     p.rect_filled(br, 22.0, if bresp.hovered() { CARD_PRESS() } else { CARD() });
-                    p.text(br.center(), Align2::CENTER_CENTER, "Verbinden", FontId::proportional(16.0), TEXT());
+                    p.text(br.center(), Align2::CENTER_CENTER, tr("Verbinden", "Connect"), FontId::proportional(16.0), TEXT());
                     if bresp.clicked() {
                         connect = Some((f.clone(), a.clone(), m.clone().unwrap()));
                     }
@@ -1206,7 +1228,7 @@ impl DetectorTool {
                 self.screen = Screen::RealPin;
             } else {
                 self.requests.push(crate::ble::Cmd::DetConnect { id: f.id, pin: None });
-                self.real_busy = Some("Verbinde…".into());
+                self.real_busy = Some(tr("Verbinde…", "Connecting…").into());
             }
         }
     }
@@ -1220,9 +1242,9 @@ impl DetectorTool {
         ui.horizontal(|ui| {
             if searching && self.filter_bt {
                 ui.spinner();
-                ui.label(RichText::new("Suche nach Bluetooth®-Meldern…").size(fs));
+                ui.label(RichText::new(tr("Suche nach Bluetooth®-Meldern…", "Searching for Bluetooth® detectors…")).size(fs));
             } else {
-                ui.label(RichText::new("Wähle einen Bluetooth®-Melder …").size(fs));
+                ui.label(RichText::new(tr("Wähle einen Bluetooth®-Melder …", "Select a Bluetooth® detector …")).size(fs));
             }
             crate::help::mark(ui, "scan");
             if !narrow {
@@ -1269,7 +1291,7 @@ impl DetectorTool {
                 let tx = rect.left() + g.text_x;
                 p.text(pos2(tx, rect.top() + 26.0), Align2::LEFT_TOP, d.model.list_label(), FontId::proportional(g.f1), if sel { ON_AMBER } else { TEXT() });
                 p.text(pos2(tx, rect.top() + 56.0), Align2::LEFT_TOP, &d.edit.name, FontId::proportional(g.f2), if sel { ON_AMBER } else { MUTED() });
-                let third = if sel { "Die LED des Melders leuchtet grün".to_string() } else { d.mac.clone() };
+                let third = if sel { tr("Die LED des Melders leuchtet grün", "The detector's LED is lit green").to_string() } else { d.mac.clone() };
                 p.text(pos2(tx, rect.top() + 80.0), Align2::LEFT_TOP, third, FontId::proportional(g.f2), if sel { ON_AMBER } else { MUTED() });
                 if d.saved.pin.is_some() {
                     graphics::lock(p, pos2(rect.right() - 30.0, rect.top() + 30.0), if sel { ON_AMBER } else { MUTED() });
@@ -1278,7 +1300,7 @@ impl DetectorTool {
                     let br = egui::Rect::from_min_size(pos2(rect.right() - 170.0, rect.bottom() - 60.0), vec2(150.0, 44.0));
                     let bresp = ui.interact(br, ui.id().with(("connect", i)), Sense::click());
                     p.rect_filled(br, 22.0, if bresp.hovered() { CARD_PRESS() } else { CARD() });
-                    p.text(br.center(), Align2::CENTER_CENTER, "Verbinden", FontId::proportional(16.0), TEXT());
+                    p.text(br.center(), Align2::CENTER_CENTER, tr("Verbinden", "Connect"), FontId::proportional(16.0), TEXT());
                     if bresp.clicked() {
                         open = Some(i);
                     }
@@ -1303,7 +1325,7 @@ impl DetectorTool {
         for b in order {
             match b {
                 0 => {
-                    if ui.button("⟳ Neu suchen").clicked() {
+                    if ui.button(tr("⟳ Neu suchen", "⟳ Search again")).clicked() {
                         self.scan_started = now;
                         self.selected = None;
                         if !self.filter_bt {
@@ -1316,13 +1338,13 @@ impl DetectorTool {
                     }
                 }
                 1 => {
-                    if ui.selectable_label(!self.filter_bt, "Echte Melder").clicked() && self.filter_bt {
+                    if ui.selectable_label(!self.filter_bt, tr("Echte Melder", "Real detectors")).clicked() && self.filter_bt {
                         self.filter_bt = false;
                         self.requests.push(crate::ble::Cmd::StartScan);
                     }
                 }
                 _ => {
-                    if ui.selectable_label(self.filter_bt, "Demo-Melder").clicked() {
+                    if ui.selectable_label(self.filter_bt, tr("Demo-Melder", "Demo detectors")).clicked() {
                         self.filter_bt = true;
                     }
                 }
@@ -1358,37 +1380,37 @@ impl DetectorTool {
         ui.horizontal(|ui| {
             let (r, resp) = ui.allocate_exact_size(vec2(36.0, 40.0), Sense::click());
             graphics::chevron(ui.painter(), r.center(), if resp.hovered() { MUTED() } else { TEXT() }, true);
-            if resp.on_hover_text("Zurück").clicked() {
+            if resp.on_hover_text(tr("Zurück", "Back")).clicked() {
                 self.name_prompt = false;
             }
         });
         ui.add_space(if phone { 4.0 } else { 14.0 });
         ui.label(RichText::new(self.devices[i].model.list_label()).size(if phone { 14.0 } else { 17.0 }).color(crate::widgets::LIGHT_GREY()));
         ui.add_space(4.0);
-        ui.label(title("Meldernamen zuweisen", title_size(ui, 30.0)));
+        ui.label(title(tr("Meldernamen zuweisen", "Assign detector name"), title_size(ui, 30.0)));
         ui.add_space(16.0);
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Meldername").size(15.0).color(crate::widgets::GREY_TEXT()));
+            ui.label(RichText::new(tr("Meldername", "Detector name")).size(15.0).color(crate::widgets::GREY_TEXT()));
             crate::help::mark(ui, "general");
         });
         let w = ui.available_width().min(520.0);
-        let r = crate::widgets::counted_field(ui, &mut self.devices[i].edit.name, NAME_MAX, "Eingabefeld", w);
+        let r = crate::widgets::counted_field(ui, &mut self.devices[i].edit.name, NAME_MAX, tr("Eingabefeld", "Input field"), w);
         ui.add_space(16.0);
-        ui.label(RichText::new("Du kannst den Namen jederzeit im Reiter „Info“ ändern. Er kann ganz rechts in der Reiterleiste liegen; dann musst du nach rechts wischen.").size(if phone { 15.5 } else { 17.0 }));
+        ui.label(RichText::new(tr("Du kannst den Namen jederzeit im Reiter „Info“ ändern. Er kann ganz rechts in der Reiterleiste liegen; dann musst du nach rechts wischen.", "You can change the name at any time on the “Info” tab. It may be at the far right of the tab bar; then scroll to the right.")).size(if phone { 15.5 } else { 17.0 }));
         ui.add_space(10.0);
-        ui.label(RichText::new(format!("Die maximale Länge des Namens beträgt {NAME_MAX} Zeichen.")).size(if phone { 15.5 } else { 17.0 }));
+        ui.label(RichText::new(trf!("Die maximale Länge des Namens beträgt {NAME_MAX} Zeichen.", "The maximum name length is {NAME_MAX} characters.")).size(if phone { 15.5 } else { 17.0 }));
         ui.add_space(24.0);
         let enter = r.lost_focus() && ui.input(|inp| inp.key_pressed(egui::Key::Enter));
         ui.horizontal(|ui| {
             let bw = ((ui.available_width() - 16.0) / 2.0).min(240.0);
-            let skip = egui::Button::new(RichText::new("Überspringen").size(17.0)).fill(CARD()).stroke(egui::Stroke::new(1.0_f32, TEXT())).corner_radius(26.0).min_size(vec2(bw, 52.0));
+            let skip = egui::Button::new(RichText::new(tr("Überspringen", "Skip")).size(17.0)).fill(CARD()).stroke(egui::Stroke::new(1.0_f32, TEXT())).corner_radius(26.0).min_size(vec2(bw, 52.0));
             if ui.add(skip).clicked() {
                 self.devices[i].edit.name.clear();
                 self.name_prompt = false;
             }
             ui.add_space(8.0);
             let ok = !self.devices[i].edit.name.trim().is_empty();
-            let save = egui::Button::new(RichText::new("Speichern").size(17.0).color(if ok { ON_AMBER } else { MUTED() })).fill(if ok { AMBER } else { CARD_HI() }).corner_radius(26.0).min_size(vec2(bw, 52.0));
+            let save = egui::Button::new(RichText::new(tr("Speichern", "Save")).size(17.0).color(if ok { ON_AMBER } else { MUTED() })).fill(if ok { AMBER } else { CARD_HI() }).corner_radius(26.0).min_size(vec2(bw, 52.0));
             if ui.add_enabled(ok, save).clicked() || (enter && ok) {
                 self.name_prompt = false;
             }
@@ -1405,23 +1427,23 @@ impl DetectorTool {
                     let (r, _) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::hover());
                     ui.painter().circle_filled(r.center(), 20.0, CARD_HI());
                     graphics::lock(ui.painter(), r.center(), AMBER);
-                    ui.heading("Melder entsperren");
-                    ui.label(RichText::new(format!("{} ist mit einem PIN-Code geschützt.", self.devices[i].saved.name)).color(MUTED()));
+                    ui.heading(tr("Melder entsperren", "Unlock detector"));
+                    ui.label(RichText::new(trf!("{} ist mit einem PIN-Code geschützt.", "{} is protected with a PIN code.", self.devices[i].saved.name)).color(MUTED()));
                     ui.add_space(8.0);
-                    let r = ui.add(egui::TextEdit::singleline(&mut self.pin_input).hint_text("Vierstelliger PIN-Code").password(true).desired_width(180.0).horizontal_align(egui::Align::Center));
+                    let r = ui.add(egui::TextEdit::singleline(&mut self.pin_input).hint_text(tr("Vierstelliger PIN-Code", "Four-digit PIN code")).password(true).desired_width(180.0).horizontal_align(egui::Align::Center));
                     self.pin_input.retain(|c| c.is_ascii_digit());
                     self.pin_input.truncate(4);
                     if self.pin_error {
-                        ui.label(RichText::new("Falscher PIN-Code").color(CORAL));
+                        ui.label(RichText::new(tr("Falscher PIN-Code", "Wrong PIN code")).color(CORAL));
                     }
-                    ui.label(RichText::new("Demo: PIN 0000").small().color(MUTED()));
+                    ui.label(RichText::new(tr("Demo: PIN 0000", "Demo: PIN 0000")).small().color(MUTED()));
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
-                        if ui.button("Abbrechen").clicked() {
+                        if ui.button(tr("Abbrechen", "Cancel")).clicked() {
                             self.screen = Screen::Scan;
                         }
                         let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                        if ui.add_enabled(self.pin_input.len() == 4, egui::Button::new(RichText::new("Entsperren").strong().color(ON_AMBER)).fill(MINT_DARK)).clicked() || (enter && self.pin_input.len() == 4) {
+                        if ui.add_enabled(self.pin_input.len() == 4, egui::Button::new(RichText::new(tr("Entsperren", "Unlock")).strong().color(ON_AMBER)).fill(MINT_DARK)).clicked() || (enter && self.pin_input.len() == 4) {
                             self.telegram(now, 305, "CheckPinCode");
                             if Some(&self.pin_input) == self.devices[i].saved.pin.as_ref() {
                                 self.enter_dashboard(i, now);
@@ -1487,7 +1509,7 @@ impl DetectorTool {
             if dirty || self.busy.is_some() {
                 ui.horizontal(|ui| {
                     self.transfer_button(ui, i, now, dirty);
-                    if dirty && ui.button("Verwerfen").clicked() {
+                    if dirty && ui.button(tr("Verwerfen", "Discard")).clicked() {
                         self.devices[i].edit = self.devices[i].saved.clone();
                     }
                 });
@@ -1505,7 +1527,7 @@ impl DetectorTool {
                     }
                     ui.add_space(12.0);
                     self.transfer_button(ui, i, now, dirty);
-                    if dirty && ui.button("Verwerfen").clicked() {
+                    if dirty && ui.button(tr("Verwerfen", "Discard")).clicked() {
                         self.devices[i].edit = self.devices[i].saved.clone();
                     }
                 });
@@ -1605,7 +1627,7 @@ impl DetectorTool {
     fn transfer_button(&mut self, ui: &mut egui::Ui, i: usize, now: f64, dirty: bool) {
         let busy = self.busy.as_ref().is_some_and(|b| b.0 == "transfer" || b.0 == "rename");
         let w = if compact(ui) { (ui.available_width() - 110.0).clamp(150.0, 220.0) } else { 200.0 };
-        let btn = egui::Button::new(RichText::new(if busy { "Überträgt…" } else { "Auf Melder übertragen" }).size(16.0).color(if dirty { ON_AMBER } else { MUTED() })).fill(if dirty { AMBER } else { CARD_HI() }).corner_radius(24.0).min_size(vec2(w, 42.0));
+        let btn = egui::Button::new(RichText::new(if busy { tr("Überträgt…", "Transferring…") } else { tr("Auf Melder übertragen", "Transfer to detector") }).size(16.0).color(if dirty { ON_AMBER } else { MUTED() })).fill(if dirty { AMBER } else { CARD_HI() }).corner_radius(24.0).min_size(vec2(w, 42.0));
         if ui.add_enabled(dirty && self.busy.is_none(), btn).clicked() {
             self.telegram(now, 269, "SetUserConfig");
             let d = &self.devices[i];
@@ -1696,25 +1718,26 @@ impl DetectorTool {
             Tab::Channels => {
                 for (c, ch) in e.channels.iter().enumerate() {
                     if ch.hvac {
-                        v.push((Icon::Hvac, format!("Kanal {} – HLK", c + 1), vec![if ch.hvac_on_delay == 0 { "Sofort einschalten".into() } else { format!("Einschalten nach {}", fmt_duration(ch.hvac_on_delay)) }, format!("Ausschalten nach {}", fmt_duration(ch.hvac_off_delay))], Detail::Channel(c)));
+                        let (on_d, off_d) = (fmt_duration(ch.hvac_on_delay), fmt_duration(ch.hvac_off_delay));
+                        v.push((Icon::Hvac, trf!("Kanal {} – HLK", "Channel {} – HVAC", c + 1), vec![if ch.hvac_on_delay == 0 { tr("Sofort einschalten", "Switch on immediately").into() } else { trf!("Einschalten nach {}", "Switch on after {}", on_d) }, trf!("Ausschalten nach {}", "Switch off after {}", off_d)], Detail::Channel(c)));
                     } else {
                         v.push((
                             Icon::Bulb,
-                            format!("Kanal {} – Beleuchtung", c + 1),
-                            vec![format!("Nachlaufzeit {} · {}", fmt_duration(ch.off_delay), fmt_lux(ch.lux)), if ch.manual_on { "Manuell einschalten".into() } else { "Automatisch einschalten".into() }],
+                            trf!("Kanal {} – Beleuchtung", "Channel {} – Lighting", c + 1),
+                            vec![trf!("Nachlaufzeit {} · {}", "Switch-off delay {} · {}", fmt_duration(ch.off_delay), fmt_lux(ch.lux)), if ch.manual_on { tr("Manuell einschalten", "Switch on manually").into() } else { tr("Automatisch einschalten", "Switch on automatically").into() }],
                             Detail::Channel(c),
                         ));
                     }
                 }
             }
             Tab::FineTuning => {
-                let s = |k: usize| SENS_NAMES[e.sens[k] as usize];
-                let line = if e.sens_all { format!("Alle Sektoren: {}", s(0)) } else { format!("Sektor A: {}, Sektor B: {}, Sektor C: {}", s(0), s(1), s(2)) };
-                v.push((Icon::Radar, "Empfindlichkeit".into(), vec![line], Detail::Sensitivity));
+                let s = |k: usize| sens_names()[e.sens[k] as usize];
+                let line = if e.sens_all { trf!("Alle Sektoren: {}", "All sectors: {}", s(0)) } else { trf!("Sektor A: {}, Sektor B: {}, Sektor C: {}", "Sector A: {}, Sector B: {}, Sector C: {}", s(0), s(1), s(2)) };
+                v.push((Icon::Radar, tr("Empfindlichkeit", "Sensitivity").into(), vec![line], Detail::Sensitivity));
                 // DALI light levels and lux live on the DALI pages (page_dali.rs)
                 if kind == Kind::Master230 {
-                    let lines = e.channels.iter().enumerate().filter(|(_, c)| !c.hvac).map(|(k, c)| if e.channels.len() > 1 { format!("Kanal {}: {}", k + 1, fmt_lux(c.lux)) } else { fmt_lux(c.lux) }).collect();
-                    v.push((Icon::Sun, "Luxwert".into(), lines, Detail::Lux));
+                    let lines = e.channels.iter().enumerate().filter(|(_, c)| !c.hvac).map(|(k, c)| if e.channels.len() > 1 { trf!("Kanal {}: {}", "Channel {}: {}", k + 1, fmt_lux(c.lux)) } else { fmt_lux(c.lux) }).collect();
+                    v.push((Icon::Sun, tr("Luxwert", "Lux level").into(), lines, Detail::Lux));
                 }
             }
             // settings, buttons and functions come from the page modules
@@ -1729,14 +1752,14 @@ impl DetectorTool {
         ui.horizontal(|ui| {
             let (r, resp) = ui.allocate_exact_size(vec2(36.0, 40.0), Sense::click());
             graphics::chevron(ui.painter(), r.center(), if resp.hovered() { MUTED() } else { TEXT() }, true);
-            if resp.on_hover_text("Zurück").clicked() {
+            if resp.on_hover_text(tr("Zurück", "Back")).clicked() {
                 self.detail = None;
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if close_x(ui) {
                     self.close_detector(i);
                 }
-                crate::help::mark(ui, crate::help::key_for_title(&d.title()));
+                crate::help::mark(ui, d.help_key());
             });
         });
         if self.detail.is_none() || self.screen == Screen::Scan {
@@ -1757,7 +1780,7 @@ impl DetectorTool {
         });
         ui.add_space(14.0);
         ui.vertical_centered(|ui| {
-            if ui.add(pill("Fertig").min_size(vec2(ui.available_width().min(380.0), 52.0))).clicked() {
+            if ui.add(pill(tr("Fertig", "Done")).min_size(vec2(ui.available_width().min(380.0), 52.0))).clicked() {
                 self.detail = None;
             }
         });
@@ -1799,7 +1822,7 @@ impl DetectorTool {
             } else {
                 graphics::close_mark(p, r.center(), rad * 0.42, 1.0 - t, AMBER.gamma_multiply((t - 0.5) * 2.0));
             }
-            if resp.on_hover_text(if self.tools_open { "Schließen" } else { "Werkzeuge" }).clicked() {
+            if resp.on_hover_text(if self.tools_open { tr("Schließen", "Close") } else { tr("Werkzeuge", "Tools") }).clicked() {
                 self.tools_open = !self.tools_open;
             }
         });
@@ -1880,12 +1903,12 @@ impl DetectorTool {
         }
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new("Firmware-Datei prüfen").size(18.0).strong());
-            ui.label(RichText::new("Ziehe eine .cyacd- oder .cyacd2-Datei auf das Fenster oder gib den Pfad ein. Die Datei wird nur geprüft, nicht auf den Melder geschrieben.").color(MUTED()));
+            ui.label(RichText::new(tr("Firmware-Datei prüfen", "Check firmware file")).size(18.0).strong());
+            ui.label(RichText::new(tr("Ziehe eine .cyacd- oder .cyacd2-Datei auf das Fenster oder gib den Pfad ein. Die Datei wird nur geprüft, nicht auf den Melder geschrieben.", "Drag a .cyacd or .cyacd2 file onto the window or enter the path. The file is only checked, not written to the detector.")).color(MUTED()));
             ui.horizontal(|ui| {
-                let r = ui.add(egui::TextEdit::singleline(&mut self.fw_path).hint_text("Pfad zur Firmware-Datei").desired_width((ui.available_width() - 90.0).clamp(120.0, 420.0)));
+                let r = ui.add(egui::TextEdit::singleline(&mut self.fw_path).hint_text(tr("Pfad zur Firmware-Datei", "Path to firmware file")).desired_width((ui.available_width() - 90.0).clamp(120.0, 420.0)));
                 let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                if ui.button("Prüfen").clicked() || enter {
+                if ui.button(tr("Prüfen", "Check")).clicked() || enter {
                     run = true;
                 }
             });
@@ -1896,7 +1919,7 @@ impl DetectorTool {
                 }
                 Some(Ok(r)) => {
                     let ok = r.bad_rows.is_empty();
-                    ui.label(RichText::new(if ok { "Datei in Ordnung" } else { "Datei fehlerhaft" }).strong().color(if ok { GREEN } else { CORAL }));
+                    ui.label(RichText::new(if ok { tr("Datei in Ordnung", "File OK") } else { tr("Datei fehlerhaft", "File faulty") }).strong().color(if ok { GREEN } else { CORAL }));
                     egui::Grid::new("fw").num_columns(2).spacing([24.0, 4.0]).show(ui, |ui| {
                         let mut row = |k: &str, v: String| {
                             ui.label(RichText::new(k).color(MUTED()));
@@ -1904,19 +1927,19 @@ impl DetectorTool {
                             ui.end_row();
                         };
                         row("Format", if r.version == 0 { ".cyacd (Version 0)".into() } else { ".cyacd2 (Version 1)".into() });
-                        row("Chip-Kennung", format!("{:08X}, Revision {}", r.silicon_id, r.silicon_rev));
+                        row(tr("Chip-Kennung", "Chip ID"), trf!("{:08X}, Revision {}", "{:08X}, revision {}", r.silicon_id, r.silicon_rev));
                         if let Some(a) = r.app_id {
-                            row("Anwendung", a.to_string());
+                            row(tr("Anwendung", "Application"), a.to_string());
                         }
                         if let Some(p) = r.product_id {
-                            row("Produkt-Kennung", format!("{p:08X}"));
+                            row(tr("Produkt-Kennung", "Product ID"), format!("{p:08X}"));
                         }
-                        row("Prüfverfahren", if r.checksum_crc { "CRC-16".into() } else { "Summe".into() });
-                        row("Datenzeilen", format!("{} ({} Bytes)", r.rows, r.data_bytes));
-                        row("Prüfwert der Datei", format!("{:04X}", r.fingerprint));
+                        row(tr("Prüfverfahren", "Check method"), if r.checksum_crc { "CRC-16".into() } else { tr("Summe", "Sum").into() });
+                        row(tr("Datenzeilen", "Data rows"), trf!("{} ({} Bytes)", "{} ({} bytes)", r.rows, r.data_bytes));
+                        row(tr("Prüfwert der Datei", "File checksum"), format!("{:04X}", r.fingerprint));
                         if !ok {
                             let list: Vec<String> = r.bad_rows.iter().take(8).map(|n| n.to_string()).collect();
-                            row("Fehlerhafte Zeilen", format!("{}{}", list.join(", "), if r.bad_rows.len() > 8 { " …" } else { "" }));
+                            row(tr("Fehlerhafte Zeilen", "Faulty rows"), format!("{}{}", list.join(", "), if r.bad_rows.len() > 8 { " …" } else { "" }));
                         }
                     });
                 }
@@ -1926,7 +1949,7 @@ impl DetectorTool {
             let path = self.fw_path.trim().trim_matches('"').to_string();
             self.fw_result = Some(match std::fs::read(&path) {
                 Ok(bytes) => crate::cyacd::check(&path, &String::from_utf8_lossy(&bytes)),
-                Err(e) => Err(format!("Datei kann nicht gelesen werden: {e}")),
+                Err(e) => Err(trf!("Datei kann nicht gelesen werden: {e}", "Cannot read file: {e}")),
             });
         }
     }
@@ -1941,10 +1964,10 @@ impl DetectorTool {
             card_frame().show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 if n > 1 {
-                    ui.label(RichText::new(format!("Kanal {}", c + 1)).size(18.0).strong());
+                    ui.label(RichText::new(trf!("Kanal {}", "Channel {}", c + 1)).size(18.0).strong());
                 }
                 lux_picker(ui, ("lux", c), &mut ch.lux);
-                ui.checkbox(&mut ch.off_above_lux, "Ausschalten oberhalb des Luxwerts");
+                ui.checkbox(&mut ch.off_above_lux, tr("Ausschalten oberhalb des Luxwerts", "Switch off above lux level"));
             });
             ui.add_space(8.0);
         }
@@ -1958,22 +1981,22 @@ impl DetectorTool {
                 ui.set_width(ui.available_width());
                 if c == 1 && two {
                     ui.horizontal_wrapped(|ui| {
-                        ui.label("Funktion:");
-                        ui.selectable_value(&mut ch.hvac, false, "Beleuchtung");
-                        ui.selectable_value(&mut ch.hvac, true, "HLK (Heizung/Lüftung/Klima)");
+                        ui.label(tr("Funktion:", "Function:"));
+                        ui.selectable_value(&mut ch.hvac, false, tr("Beleuchtung", "Lighting"));
+                        ui.selectable_value(&mut ch.hvac, true, tr("HLK (Heizung/Lüftung/Klima)", "HVAC (heating/ventilation/air conditioning)"));
                     });
                 }
                 if ch.hvac {
-                    combo(ui, ("hvon", c), "Einschaltverzögerung", &mut ch.hvac_on_delay, &HVAC_ON, fmt_duration);
-                    combo(ui, ("hvoff", c), "Ausschaltverzögerung", &mut ch.hvac_off_delay, &HVAC_OFF, fmt_duration);
+                    combo(ui, ("hvon", c), tr("Einschaltverzögerung", "Switch-on delay"), &mut ch.hvac_on_delay, &HVAC_ON, fmt_duration);
+                    combo(ui, ("hvoff", c), tr("Ausschaltverzögerung", "Switch-off delay"), &mut ch.hvac_off_delay, &HVAC_OFF, fmt_duration);
                 } else {
-                    combo(ui, ("off", c), "Nachlaufzeit (Ausschaltverzögerung)", &mut ch.off_delay, &TIMER_230, fmt_duration);
+                    combo(ui, ("off", c), tr("Nachlaufzeit (Ausschaltverzögerung)", "Run-on time (switch-off delay)"), &mut ch.off_delay, &TIMER_230, fmt_duration);
                     lux_picker(ui, ("lux", c), &mut ch.lux);
-                    ui.checkbox(&mut ch.off_above_lux, "Ausschalten oberhalb des Luxwerts");
+                    ui.checkbox(&mut ch.off_above_lux, tr("Ausschalten oberhalb des Luxwerts", "Switch off above lux level"));
                     ui.horizontal_wrapped(|ui| {
-                        ui.label("Geräte einschalten:");
-                        ui.selectable_value(&mut ch.manual_on, false, "Bei erkannter Bewegung");
-                        ui.selectable_value(&mut ch.manual_on, true, "Manuell (z. B. Taster)");
+                        ui.label(tr("Geräte einschalten:", "Switch on devices:"));
+                        ui.selectable_value(&mut ch.manual_on, false, tr("Bei erkannter Bewegung", "On detected motion"));
+                        ui.selectable_value(&mut ch.manual_on, true, tr("Manuell (z. B. Taster)", "Manually (e.g. push button)"));
                     });
                 }
             });
@@ -1994,20 +2017,20 @@ impl DetectorTool {
             ui.vertical(|ui| {
                 card_frame().show(ui, |ui| {
                     ui.set_width(ui.available_width());
-                    ui.label(RichText::new("Empfindlichkeit des Melders").size(18.0).strong());
-                    ui.label(RichText::new("Der Erfassungsbereich ist in drei Sektoren zu je 120° geteilt.").color(MUTED()));
-                    ui.checkbox(&mut e.sens_all, "Alle Sektoren gleich einstellen");
+                    ui.label(RichText::new(tr("Empfindlichkeit des Melders", "Detector sensitivity")).size(18.0).strong());
+                    ui.label(RichText::new(tr("Der Erfassungsbereich ist in drei Sektoren zu je 120° geteilt.", "The detection area is divided into three sectors of 120° each.")).color(MUTED()));
+                    ui.checkbox(&mut e.sens_all, tr("Alle Sektoren gleich einstellen", "Set all sectors the same"));
                     if e.sens_all {
                         let mut v = e.sens[0];
-                        sens_row(ui, "Alle Sektoren", &mut v, AMBER_TEXT());
+                        sens_row(ui, tr("Alle Sektoren", "All sectors"), &mut v, AMBER_TEXT());
                         e.sens = [v; 3];
                     } else {
-                        for (k, name) in ["Sektor A", "Sektor B", "Sektor C"].iter().enumerate() {
+                        for (k, name) in [tr("Sektor A", "Sector A"), tr("Sektor B", "Sector B"), tr("Sektor C", "Sector C")].iter().enumerate() {
                             sens_row(ui, name, &mut e.sens[k], graphics::SECTOR_COLORS[k]);
                         }
                     }
                     ui.add_space(4.0);
-                    ui.label(RichText::new(format!("Nennreichweite {} m. Die Fläche je Stufe ist eine Schätzung für die Vorschau.", range as u32)).small().color(MUTED()));
+                    ui.label(RichText::new(trf!("Nennreichweite {} m. Die Fläche je Stufe ist eine Schätzung für die Vorschau.", "Nominal range {} m. The area per step is an estimate for the preview.", range as u32)).small().color(MUTED()));
                 });
             });
         });
@@ -2020,27 +2043,27 @@ impl DetectorTool {
             let d = &mut self.devices[i];
             card_frame().show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.label(RichText::new("Melder").size(18.0).strong());
+                ui.label(RichText::new(tr("Melder", "Detector")).size(18.0).strong());
                 egui::Grid::new("info").num_columns(2).spacing([24.0, 6.0]).show(ui, |ui| {
-                    ui.label("Meldername");
+                    ui.label(tr("Meldername", "Detector name"));
                     let w = (ui.available_width()).clamp(180.0, 320.0);
-                    let r = crate::widgets::counted_field(ui, &mut d.edit.name, NAME_MAX, "Eingabefeld", w);
-                    r.on_hover_text(format!("Die maximale Länge des Namens beträgt {NAME_MAX} Zeichen"));
+                    let r = crate::widgets::counted_field(ui, &mut d.edit.name, NAME_MAX, tr("Eingabefeld", "Input field"), w);
+                    r.on_hover_text(trf!("Die maximale Länge des Namens beträgt {NAME_MAX} Zeichen", "The maximum name length is {NAME_MAX} characters"));
                     ui.end_row();
                     for (k, v) in [
-                        ("Artikelnummer", d.model.article.to_string()),
-                        ("Typ", format!("{} – {}", d.model.short, if d.model.motion { "Bewegungsmelder 360°" } else { "Präsenzmelder 360°" })),
-                        ("Technik", kind.label().to_string()),
-                        ("Kanäle", d.model.channels.to_string()),
-                        ("Reichweite", format!("{} m", d.model.range_m)),
-                        ("Montage", d.model.mount.to_string()),
-                        ("Adresse", d.mac.clone()),
+                        (tr("Artikelnummer", "Article number"), d.model.article.to_string()),
+                        (tr("Typ", "Type"), format!("{} – {}", d.model.short, if d.model.motion { tr("Bewegungsmelder 360°", "Motion detector 360°") } else { tr("Präsenzmelder 360°", "Presence detector 360°") })),
+                        (tr("Technik", "Technology"), kind.label().to_string()),
+                        (tr("Kanäle", "Channels"), d.model.channels.to_string()),
+                        (tr("Reichweite", "Range"), format!("{} m", d.model.range_m)),
+                        (tr("Montage", "Mounting"), d.model.mount_text().to_string()),
+                        (tr("Adresse", "Address"), d.mac.clone()),
                         ("Firmware", match &d.real {
                             Some(r) if r.sw_text.is_empty() => format!("App {} · Boot {}", crate::niko::show_version(&d.fw_app), crate::niko::show_version(&r.boot)),
                             Some(r) => r.sw_text.clone(),
                             None => format!("App {} · Boot 5.12 · BLE 3.5.2.344", d.fw_app),
                         }),
-                        ("Aktor-Firmware", match &d.real {
+                        (tr("Aktor-Firmware", "Actor firmware"), match &d.real {
                             Some(r) if !r.actor.is_empty() => crate::niko::show_version(&r.actor),
                             _ => "–".to_string(),
                         }),
@@ -2056,9 +2079,23 @@ impl DetectorTool {
         ui.add_space(8.0);
         self.firmware_ui(ui);
         ui.add_space(8.0);
+        let (real, mac, rssi) = {
+            let d = &self.devices[i];
+            (d.real.is_some(), d.mac.clone(), d.rssi)
+        };
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new("Kommunikation (simuliert)").size(18.0).strong());
+            if real {
+                // a real detector: the telegrams really sent over Bluetooth
+                ui.label(RichText::new(tr("Kommunikation (Bluetooth)", "Communication (Bluetooth)")).size(18.0).strong());
+                ui.label(RichText::new(trf!("Verbunden mit {mac} · Signal {rssi} dBm", "Connected to {mac} · Signal {rssi} dBm")).color(GREEN));
+            } else {
+                ui.label(RichText::new(tr("Kommunikation (simuliert)", "Communication (simulated)")).size(18.0).strong());
+                ui.label(RichText::new(tr("Demo-Melder: die Antworten kommen von einem nachgebildeten Melder in der App.", "Demo detector: the replies come from a simulated detector in the app.")).color(MUTED()));
+            }
+            if self.log.is_empty() {
+                ui.label(RichText::new(tr("Noch nichts gesendet.", "Nothing sent yet.")).color(MUTED()));
+            }
             for l in self.log.iter().rev().take(8) {
                 ui.label(RichText::new(format!("{:>7.1} s  {}", l.t, l.text)).monospace().color(MUTED()));
             }
@@ -2070,17 +2107,17 @@ impl DetectorTool {
         let sens = self.devices[i].edit.sens;
         ui.horizontal(|ui| {
             if !self.walk.running {
-                if ui.add(egui::Button::new(RichText::new("▶ Gehtest starten").strong().color(Color32::BLACK)).fill(MINT)).clicked() {
+                if ui.add(egui::Button::new(RichText::new(tr("▶ Gehtest starten", "▶ Start walk test")).strong().color(Color32::BLACK)).fill(MINT)).clicked() {
                     self.walk = WalkTest { running: true, t0: now, ..Default::default() };
                     self.log.push(LogLine { t: now, text: "→ CFG_WALKTEST_ACTIVE = 1".into() });
                 }
-            } else if ui.add(egui::Button::new(RichText::new("■ Gehtest beenden").strong()).fill(CORAL)).clicked() {
+            } else if ui.add(egui::Button::new(RichText::new(tr("■ Gehtest beenden", "■ Stop walk test")).strong()).fill(CORAL)).clicked() {
                 self.walk.running = false;
                 self.log.push(LogLine { t: now, text: "→ CFG_WALKTEST_ACTIVE = 0".into() });
             }
-            ui.label(RichText::new(format!("Erkennungen: {}", self.walk.detections)).strong());
+            ui.label(RichText::new(trf!("Erkennungen: {}", "Detections: {}", self.walk.detections)).strong());
         });
-        ui.label(RichText::new("Im Gehtest schaltet jede Erkennung das Licht für 5 Sekunden ein. Der Test läuft, bis du ihn beendest.").color(MUTED()));
+        ui.label(RichText::new(tr("Im Gehtest schaltet jede Erkennung das Licht für 5 Sekunden ein. Der Test läuft, bis du ihn beendest.", "During the walk test, every detection switches the light on for 5 seconds. The test runs until you stop it.")).color(MUTED()));
         ui.add_space(6.0);
         // leave room on the right for the lamp beside the picture
         let size = (ui.available_width() - 72.0).min(ui.available_height().max(360.0)).min(520.0).max(200.0);
@@ -2178,14 +2215,14 @@ fn lux_picker(ui: &mut egui::Ui, id: impl std::hash::Hash, lux: &mut u32) {
         ui.label(RichText::new(fmt_lux(*lux)).strong().color(AMBER_TEXT()));
     };
     if stacked(ui) {
-        ui.label("Luxwert");
+        ui.label(tr("Luxwert", "Lux level"));
         ui.horizontal(|ui| {
             ui.spacing_mut().slider_width = (ui.available_width() - 90.0).max(120.0);
             slider(ui, lux);
         });
     } else {
         ui.horizontal(|ui| {
-            form_label(ui, "Luxwert");
+            form_label(ui, tr("Luxwert", "Lux level"));
             slider(ui, lux);
         });
     }
@@ -2195,14 +2232,14 @@ fn sens_row(ui: &mut egui::Ui, label: &str, v: &mut u8, col: Color32) {
     if stacked(ui) {
         ui.label(RichText::new(label).color(col));
         ui.horizontal_wrapped(|ui| {
-            for (k, n) in SENS_NAMES.iter().enumerate() {
+            for (k, n) in sens_names().iter().enumerate() {
                 ui.selectable_value(v, k as u8, *n);
             }
         });
     } else {
         ui.horizontal(|ui| {
             ui.add_sized([110.0, 20.0], egui::Label::new(RichText::new(label).color(col)));
-            for (k, n) in SENS_NAMES.iter().enumerate() {
+            for (k, n) in sens_names().iter().enumerate() {
                 ui.selectable_value(v, k as u8, *n);
             }
         });

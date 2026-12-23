@@ -4,6 +4,7 @@
 // switches and the job progress bar.
 
 use crate::graphics;
+use crate::i18n::tr;
 use crate::theme::*;
 use eframe::egui::{self, Align2, Color32, FontId, RichText, Sense, Stroke, pos2, vec2};
 
@@ -59,7 +60,7 @@ pub fn close_x(ui: &mut egui::Ui) -> bool {
     let xs = Stroke::new(2.0_f32, if xresp.hovered() { MUTED() } else { TEXT() });
     ui.painter().line_segment([xr.center() + vec2(-13.0, -13.0), xr.center() + vec2(13.0, 13.0)], xs);
     ui.painter().line_segment([xr.center() + vec2(-13.0, 13.0), xr.center() + vec2(13.0, -13.0)], xs);
-    xresp.on_hover_text("Melder schließen").clicked()
+    xresp.on_hover_text(tr("Melder schließen", "Close detector")).clicked()
 }
 
 #[derive(PartialEq, Clone, Copy, Debug)]
@@ -76,7 +77,7 @@ pub fn page_header(ui: &mut egui::Ui, detector: &str, title_text: &str, intro: &
     ui.horizontal(|ui| {
         let (r, resp) = ui.allocate_exact_size(vec2(36.0, 40.0), Sense::click());
         graphics::chevron(ui.painter(), r.center(), if resp.hovered() { MUTED() } else { TEXT() }, true);
-        if resp.on_hover_text("Zurück").clicked() {
+        if resp.on_hover_text(tr("Zurück", "Back")).clicked() {
             a = HeaderAction::Back;
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -272,7 +273,7 @@ pub fn lamp_row(ui: &mut egui::Ui, text: &str, lit: bool, checked: bool, enabled
     let col = if enabled { TEXT() } else { LIGHT_GREY() };
     let tx = r.left() + 60.0;
     p.text(pos2(tx, r.center().y - 10.0), Align2::LEFT_CENTER, text, FontId::proportional(if phone { 16.0 } else { 17.0 }), col);
-    let hint = if lit { "leuchtet – erneut antippen zum Ausschalten" } else { "antippen, damit sie leuchtet" };
+    let hint = if lit { tr("leuchtet – erneut antippen zum Ausschalten", "lit – tap again to switch off") } else { tr("antippen, damit sie leuchtet", "tap to light it") };
     p.text(pos2(tx, r.center().y + 11.0), Align2::LEFT_CENTER, hint, FontId::proportional(13.0), if lit { AMBER_TEXT() } else { GREY_TEXT() });
     // check box
     let b = egui::Rect::from_center_size(cbox.center(), vec2(24.0, 24.0) * (1.0 + 0.12 * hov_box));
@@ -310,7 +311,7 @@ pub fn toggle_row(ui: &mut egui::Ui, on: &mut bool, text: &str, sub: &str) -> bo
     p.rect_filled(s, 15.0, if *on { AMBER } else { CARD_HI() });
     let k = if *on { s.right() - 15.0 } else { s.left() + 15.0 };
     p.circle_filled(pos2(k, s.center().y), 12.0, Color32::WHITE);
-    p.text(pos2(s.left() - 12.0, s.center().y), Align2::RIGHT_CENTER, if *on { "EIN" } else { "AUS" }, FontId::proportional(15.0), MUTED());
+    p.text(pos2(s.left() - 12.0, s.center().y), Align2::RIGHT_CENTER, if *on { tr("EIN", "ON") } else { tr("AUS", "OFF") }, FontId::proportional(15.0), MUTED());
     ui.add_space(4.0);
     if resp.clicked() {
         *on = !*on;
@@ -377,16 +378,16 @@ pub fn zone_dot(ui: &mut egui::Ui, z: Option<u8>) {
 /// "15 s", "5 Min.", "Unendlich" … for second values of the original's lists.
 pub fn fmt_secs(s: u32) -> String {
     match s {
-        0 => "Aus".into(),
-        65533 => "Impuls 1 s, Pause 20 s".into(),
-        65534 => "Impuls jede Minute".into(),
-        65535 => "Unendlich".into(),
+        0 => tr("Aus", "Off").into(),
+        65533 => tr("Impuls 1 s, Pause 20 s", "Pulse 1 s, pause 20 s").into(),
+        65534 => tr("Impuls jede Minute", "Pulse every minute").into(),
+        65535 => tr("Unendlich", "Infinite").into(),
         s if s < 60 => format!("{s} s"),
-        s if s % 60 == 0 => format!("{} Min.", s / 60),
+        s if s % 60 == 0 => trf!("{} Min.", "{} min", s / 60),
         s => format!("{} min {} s", s / 60, s % 60),
     }
 }
 
 pub fn fmt_lux(l: u32) -> String {
-    if l == 65535 { "Keine Tageslichtsteuerung".into() } else { format!("{l} lx") }
+    if l == 65535 { tr("Keine Tageslichtsteuerung", "No daylight control").into() } else { format!("{l} lx") }
 }

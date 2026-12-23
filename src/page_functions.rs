@@ -5,6 +5,7 @@
 use crate::detector::{Kind, LIGHT_LEVELS, Tab};
 use crate::flows::{Block, Flow};
 use crate::graphics::{self, Icon};
+use crate::i18n::tr;
 use crate::pages::{Card, PageCtx, Pages};
 use crate::sensor::*;
 use crate::theme::*;
@@ -195,7 +196,7 @@ fn kelvin_min(d: &SensorData) -> u16 {
 }
 
 fn fmt_preset_lux(l: u16) -> String {
-    if l == EMPTY { "Zoneneinstellungen beachten".into() } else { format!("{l} lx") }
+    if l == EMPTY { tr("Zoneneinstellungen beachten", "Follow zone settings").into() } else { format!("{l} lx") }
 }
 
 // ------------------------------------------------------------------- state ----
@@ -389,7 +390,7 @@ impl FunctionPages {
             let n = self.scene.scene + 1;
             match op.as_str() {
                 "fn-night" => {
-                    *c.toast = Some(("Nachtmodus gespeichert.".into(), true));
+                    *c.toast = Some((tr("Nachtmodus gespeichert.", "Night mode saved.").into(), true));
                     if self.top() == Some(Page::Night) {
                         self.pop();
                     }
@@ -405,12 +406,12 @@ impl FunctionPages {
                         self.auto(c, "fn-scene-auto", true);
                     }
                 }
-                "fn-scene-preview" => *c.toast = Some((format!("Vorschau: Lichtszene {n} wird aufgerufen."), true)),
+                "fn-scene-preview" => *c.toast = Some((trf!("Vorschau: Lichtszene {n} wird aufgerufen.", "Preview: calling light scene {n}."), true)),
                 "fn-scene-auto" => {
-                    *c.toast = Some((format!("Lichtszene {n} gespeichert."), true));
+                    *c.toast = Some((trf!("Lichtszene {n} gespeichert.", "Light scene {n} saved."), true));
                     self.pop_to(Page::Scenes);
                 }
-                "fn-scene-del" => *c.toast = Some(("Lichtszene entfernt.".into(), true)),
+                "fn-scene-del" => *c.toast = Some((tr("Lichtszene entfernt.", "Light scene removed.").into(), true)),
                 "fn-flash-on" => {
                     if let Some(sa) = self.flash_pending.take() {
                         self.flash = Some((sa, c.now + 1.0));
@@ -424,35 +425,35 @@ impl FunctionPages {
                     }
                     self.start(c, "fn-hcl-on", Flow::Upload(vec![Block::TwList]), d);
                 }
-                "fn-hcl-on" => *c.toast = Some(("HCL eingeschaltet.".into(), true)),
-                "fn-hcl-off" => *c.toast = Some(("HCL ausgeschaltet.".into(), true)),
+                "fn-hcl-on" => *c.toast = Some((tr("HCL eingeschaltet.", "HCL switched on.").into(), true)),
+                "fn-hcl-off" => *c.toast = Some((tr("HCL ausgeschaltet.", "HCL switched off.").into(), true)),
                 "fn-hcl-curve" => {
-                    *c.toast = Some(("Aktive Kurve gespeichert.".into(), true));
+                    *c.toast = Some((tr("Aktive Kurve gespeichert.", "Active curve saved.").into(), true));
                     if matches!(self.top(), Some(Page::HclEdit) | Some(Page::HclView(_))) {
                         self.pop();
                     }
                 }
                 "fn-preset" | "fn-preset-del" => {
-                    *c.toast = Some((if op == "fn-preset" { "Voreinstellung gespeichert." } else { "Voreinstellung entfernt." }.into(), true));
+                    *c.toast = Some((if op == "fn-preset" { tr("Voreinstellung gespeichert.", "Preset saved.") } else { tr("Voreinstellung entfernt.", "Preset removed.") }.into(), true));
                     if self.top() == Some(Page::Preset) {
                         self.pop();
                     }
                 }
                 "fn-adj" => {
                     let msg = if c.data.wl_function == 2 {
-                        "Angrenzende Bereiche gespeichert.".to_string()
+                        tr("Angrenzende Bereiche gespeichert.", "Adjacent areas saved.").to_string()
                     } else {
-                        "Da alle Melder entfernt wurden, ist die Konfiguration der angrenzenden Bereiche entfernt.".to_string()
+                        tr("Da alle Melder entfernt wurden, ist die Konfiguration der angrenzenden Bereiche entfernt.", "Since all detectors were removed, the adjacent areas configuration is removed.").to_string()
                     };
                     *c.toast = Some((msg, true));
                     if self.top() == Some(Page::Adjacent) {
                         self.init_page(Page::Adjacent, c);
                     }
                 }
-                "fn-door-input" => *c.toast = Some(("230V-Eingang für die Falttür zugeordnet.".into(), true)),
-                "fn-door-del" => *c.toast = Some(("Falttürkonfiguration entfernt.".into(), true)),
+                "fn-door-input" => *c.toast = Some((tr("230V-Eingang für die Falttür zugeordnet.", "230V input assigned for the folding door.").into(), true)),
+                "fn-door-del" => *c.toast = Some((tr("Falttürkonfiguration entfernt.", "Folding door configuration removed.").into(), true)),
                 "fn-comm" => {
-                    *c.toast = Some(("Kommunikation gespeichert.".into(), true));
+                    *c.toast = Some((tr("Kommunikation gespeichert.", "Communication saved.").into(), true));
                     if self.top() == Some(Page::CommId) {
                         self.pop();
                     }
@@ -568,19 +569,19 @@ impl FunctionPages {
 
     fn title(&self, p: Page) -> (String, &'static str) {
         match p {
-            Page::Hidden => ("Funktionen".into(), ""),
-            Page::Night => ("Nachtmodus".into(), "Lege fest, wie sich das Licht im Nachtmodus verhält."),
-            Page::Scenes => ("Lichtszenen".into(), "Lege bis zu 16 Lichtszenen mit festen Lichtstärken an."),
-            Page::SceneEdit => (format!("Lichtszene {}", self.scene.scene + 1), "Fasse Leuchten mit gleicher Lichtstärke zu Gruppen zusammen."),
-            Page::SceneGroup(k) => (format!("Gruppe {}", k + 1), "Wähle die Leuchten dieser Gruppe und ihre Lichtstärke."),
-            Page::Tw => ("Tunable White / HCL".into(), "Farbtemperatur-Voreinstellungen und Tagesverlauf (HCL)."),
-            Page::Preset => (format!("Tunable White (TBW) Voreinstellung {}", self.preset.0 + 1), "Wähle Farbtemperatur und Luxwert."),
-            Page::HclView(n) => (format!("Vordefinierte Kurve {n}"), "Farbtemperatur und Luxwert über 24 Stunden."),
-            Page::HclEdit => ("Aktive Kurve".into(), "Wähle eine Stunde und passe Farbtemperatur und Luxwert an."),
-            Page::Adjacent => ("Angrenzende Bereiche".into(), "Dieser Melder schaltet auch ein, wenn benachbarte Melder Bewegung erkennen."),
-            Page::Doors => ("Falttüren".into(), "Bei offener Falttür arbeiten die Melder beider Räume wie ein Raum."),
-            Page::Comm => ("Master - Sekundär-Melder".into(), "Drahtlose Kommunikation mit Sekundär-Meldern."),
-            Page::CommId => ("Kommunikations-ID einstellen".into(), "Master und Sekundär-Melder mit derselben ID arbeiten zusammen."),
+            Page::Hidden => (tr("Funktionen", "Functions").into(), ""),
+            Page::Night => (tr("Nachtmodus", "Night mode").into(), tr("Lege fest, wie sich das Licht im Nachtmodus verhält.", "Define how the light behaves in night mode.")),
+            Page::Scenes => (tr("Lichtszenen", "Light scenes").into(), tr("Lege bis zu 16 Lichtszenen mit festen Lichtstärken an.", "Create up to 16 light scenes with fixed light levels.")),
+            Page::SceneEdit => (trf!("Lichtszene {}", "Light scene {}", self.scene.scene + 1), tr("Fasse Leuchten mit gleicher Lichtstärke zu Gruppen zusammen.", "Combine luminaires with the same light level into groups.")),
+            Page::SceneGroup(k) => (trf!("Gruppe {}", "Group {}", k + 1), tr("Wähle die Leuchten dieser Gruppe und ihre Lichtstärke.", "Select the luminaires of this group and their light level.")),
+            Page::Tw => ("Tunable White / HCL".into(), tr("Farbtemperatur-Voreinstellungen und Tagesverlauf (HCL).", "Color temperature presets and daily curve (HCL).")),
+            Page::Preset => (trf!("Tunable White (TBW) Voreinstellung {}", "Tunable White (TBW) preset {}", self.preset.0 + 1), tr("Wähle Farbtemperatur und Luxwert.", "Select color temperature and lux level.")),
+            Page::HclView(n) => (trf!("Vordefinierte Kurve {n}", "Predefined curve {n}"), tr("Farbtemperatur und Luxwert über 24 Stunden.", "Color temperature and lux level over 24 hours.")),
+            Page::HclEdit => (tr("Aktive Kurve", "Active curve").into(), tr("Wähle eine Stunde und passe Farbtemperatur und Luxwert an.", "Select an hour and adjust color temperature and lux level.")),
+            Page::Adjacent => (tr("Angrenzende Bereiche", "Adjacent areas").into(), tr("Dieser Melder schaltet auch ein, wenn benachbarte Melder Bewegung erkennen.", "This detector also switches on when neighboring detectors detect motion.")),
+            Page::Doors => (tr("Falttüren", "Folding doors").into(), tr("Bei offener Falttür arbeiten die Melder beider Räume wie ein Raum.", "With the folding door open, the detectors of both rooms work like one room.")),
+            Page::Comm => (tr("Master - Sekundär-Melder", "Master - secondary detectors").into(), tr("Drahtlose Kommunikation mit Sekundär-Meldern.", "Wireless communication with secondary detectors.")),
+            Page::CommId => (tr("Kommunikations-ID einstellen", "Set communication ID").into(), tr("Master und Sekundär-Melder mit derselben ID arbeiten zusammen.", "Master and secondary detectors with the same ID work together.")),
         }
     }
 
@@ -605,12 +606,12 @@ impl FunctionPages {
     fn footer(&mut self, ui: &mut egui::Ui, c: &mut PageCtx, p: Page) {
         if let Some(a) = self.ask {
             let text = match a {
-                Ask::CreateScene => "Wenn du eine Lichtszene erstellst, werden alle Leuchten ausgeschaltet. Fortfahren?".to_string(),
-                Ask::DelScene(s) => format!("Lichtszene {} entfernen?", s + 1),
-                Ask::DelPreset(i) => format!("Tunable White (TBW) Voreinstellung {} entfernen?", i + 1),
-                Ask::ApplyCurve(_) | Ask::SendCurve => "Willst du die aktive Kurve wirklich mit dieser überschreiben?".to_string(),
-                Ask::DoorsRemove => "Falttürkonfiguration dieses Melders entfernen?".to_string(),
-                Ask::CommOff => "Drahtlose Kommunikation AUSSCHALTEN?".to_string(),
+                Ask::CreateScene => tr("Wenn du eine Lichtszene erstellst, werden alle Leuchten ausgeschaltet. Fortfahren?", "Creating a light scene switches off all luminaires. Continue?").to_string(),
+                Ask::DelScene(s) => trf!("Lichtszene {} entfernen?", "Remove light scene {}?", s + 1),
+                Ask::DelPreset(i) => trf!("Tunable White (TBW) Voreinstellung {} entfernen?", "Remove Tunable White (TBW) preset {}?", i + 1),
+                Ask::ApplyCurve(_) | Ask::SendCurve => tr("Willst du die aktive Kurve wirklich mit dieser überschreiben?", "Do you really want to overwrite the active curve with this one?").to_string(),
+                Ask::DoorsRemove => tr("Falttürkonfiguration dieses Melders entfernen?", "Remove the folding door configuration of this detector?").to_string(),
+                Ask::CommOff => tr("Drahtlose Kommunikation AUSSCHALTEN?", "Switch OFF wireless communication?").to_string(),
             };
             let can = self.can_start(c);
             let mut yes = false;
@@ -619,10 +620,10 @@ impl FunctionPages {
                 ui.label(RichText::new(text).size(17.0).strong());
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if widgets::grey_button(ui, "Abbrechen") {
+                    if widgets::grey_button(ui, tr("Abbrechen", "Cancel")) {
                         no = true;
                     }
-                    if ui.add_enabled(can, pill("Ja")).clicked() {
+                    if ui.add_enabled(can, pill(tr("Ja", "Yes"))).clicked() {
                         yes = true;
                     }
                 });
@@ -637,7 +638,7 @@ impl FunctionPages {
         let can = self.can_start(c);
         match p {
             Page::Night => {
-                if widgets::done_button(ui, "Fertig", can) {
+                if widgets::done_button(ui, tr("Fertig", "Done"), can) {
                     let mut d = c.data.clone();
                     for z in 1..=4 {
                         d.set_z8(z, Z_PRESENCE_LVL, self.night_lvl[0]);
@@ -654,17 +655,17 @@ impl FunctionPages {
             }
             Page::SceneEdit => {
                 let any = self.scene.groups.iter().any(|g| !g.devs.is_empty()) || !self.scene.before.is_empty();
-                if widgets::done_button(ui, "Speichern", can && any) {
+                if widgets::done_button(ui, tr("Speichern", "Save"), can && any) {
                     self.save_scene(c, false);
                 }
             }
             Page::SceneGroup(_) => {
-                if widgets::done_button(ui, "Fertig", true) {
+                if widgets::done_button(ui, tr("Fertig", "Done"), true) {
                     self.leave_group();
                 }
             }
             Page::Preset => {
-                if widgets::done_button(ui, "Fertig", can) {
+                if widgets::done_button(ui, tr("Fertig", "Done"), can) {
                     let mut d = c.data.clone();
                     let (i, k, l) = self.preset;
                     d.tw_presets[i] = (k, l);
@@ -672,19 +673,19 @@ impl FunctionPages {
                 }
             }
             Page::HclEdit => {
-                if widgets::done_button(ui, "Senden", can) {
+                if widgets::done_button(ui, tr("Senden", "Send"), can) {
                     self.ask = Some(Ask::SendCurve);
                 }
             }
             Page::Adjacent => {
-                if widgets::done_button(ui, "Speichern", can && c.data.wl_function != 1) {
+                if widgets::done_button(ui, tr("Speichern", "Save"), can && c.data.wl_function != 1) {
                     let mut d = c.data.clone();
                     adjacent_apply(&mut d, &self.adj_ids, self.adj_level, seed());
                     self.start(c, "fn-adj", Flow::Upload(vec![Block::UserConfig, Block::WirelessLink]), d);
                 }
             }
             Page::CommId => {
-                if widgets::done_button(ui, "Fertig", can) {
+                if widgets::done_button(ui, tr("Fertig", "Done"), can) {
                     if self.comm_id == 0 {
                         if c.data.bit(UC_FUNC1, F1_WIRELESS_SLAVE) || c.data.u8(UC_NETWORK_ID) != 0 {
                             self.ask = Some(Ask::CommOff);
@@ -700,7 +701,7 @@ impl FunctionPages {
                 }
             }
             _ => {
-                if widgets::done_button(ui, "Fertig", true) {
+                if widgets::done_button(ui, tr("Fertig", "Done"), true) {
                     self.pop();
                 }
             }
@@ -710,30 +711,30 @@ impl FunctionPages {
     fn hidden_ui(&mut self, ui: &mut egui::Ui, c: &mut PageCtx) {
         let d = c.data;
         widgets::card(ui, |ui| {
-            ui.label(RichText::new("Keine Funktionen verfügbar").size(18.0).strong());
+            ui.label(RichText::new(tr("Keine Funktionen verfügbar", "No functions available")).size(18.0).strong());
             ui.add_space(4.0);
             if !d.zones_mode() {
-                widgets::info(ui, "Der Melder arbeitet im Broadcast-Modus. Die Zusatzfunktionen gibt es nur, wenn die Leuchten in Zonen aufgeteilt sind.");
+                widgets::info(ui, tr("Der Melder arbeitet im Broadcast-Modus. Die Zusatzfunktionen gibt es nur, wenn die Leuchten in Zonen aufgeteilt sind.", "The detector works in broadcast mode. The additional functions are only available when the luminaires are divided into zones."));
             } else {
-                widgets::info(ui, "Im LLM-Modus ohne Tunable White gibt es keine Zusatzfunktionen.");
+                widgets::info(ui, tr("Im LLM-Modus ohne Tunable White gibt es keine Zusatzfunktionen.", "There are no additional functions in LLM mode without Tunable White."));
             }
         });
     }
 
     fn night_ui(&mut self, ui: &mut egui::Ui, c: &mut PageCtx) {
-        widgets::info(ui, "Der Nachtmodus wird nur über einen Schalter oder eine Zeitschaltuhr eingeschaltet: EIN = Nachtmodus, AUS = Tagesmodus. Die Werte gelten für alle Zonen.");
+        widgets::info(ui, tr("Der Nachtmodus wird nur über einen Schalter oder eine Zeitschaltuhr eingeschaltet: EIN = Nachtmodus, AUS = Tagesmodus. Die Werte gelten für alle Zonen.", "Night mode is only switched on by a switch or a timer: ON = night mode, OFF = day mode. The values apply to all zones."));
         ui.add_space(8.0);
         if !night_assigned(c.data) {
             widgets::card(ui, |ui| {
-                ui.label(RichText::new("Kein verdrahtetes Eingabegerät mit Nachtmodusfunktion").size(17.0).strong().color(CORAL));
-                widgets::info(ui, "Weise unter Taster > 230V-Eingänge einem verdrahteten Eingabegerät die Funktion Nachtmodus zu, sonst lässt sich der Nachtmodus nicht einschalten.");
+                ui.label(RichText::new(tr("Kein verdrahtetes Eingabegerät mit Nachtmodusfunktion", "No wired input device with night mode function")).size(17.0).strong().color(CORAL));
+                widgets::info(ui, tr("Weise unter Taster > 230V-Eingänge einem verdrahteten Eingabegerät die Funktion Nachtmodus zu, sonst lässt sich der Nachtmodus nicht einschalten.", "Under Push buttons > 230V inputs, assign the night mode function to a wired input device, otherwise night mode cannot be switched on."));
             });
         }
         widgets::card(ui, |ui| {
-            widgets::combo(ui, "fn-n-l0", "Lichtstärke bei Anwesenheit", &mut self.night_lvl[0], &LIGHT_LEVELS, |v| format!("{v} %"));
-            widgets::combo(ui, "fn-n-d0", "Ausschaltverzögerung bei Anwesenheit", &mut self.night_delay[0], &NIGHT_DELAYS, |v| widgets::fmt_secs(v as u32));
-            widgets::combo(ui, "fn-n-l1", "Lichtstärke bei Nichtanwesenheit", &mut self.night_lvl[1], &LIGHT_LEVELS, |v| format!("{v} %"));
-            widgets::combo(ui, "fn-n-d1", "Abschaltverzögerung bei Nichtanwesenheit", &mut self.night_delay[1], &NIGHT_DELAYS, |v| if v == EMPTY { "Nie".into() } else { widgets::fmt_secs(v as u32) });
+            widgets::combo(ui, "fn-n-l0", tr("Lichtstärke bei Anwesenheit", "Light level when occupied"), &mut self.night_lvl[0], &LIGHT_LEVELS, |v| format!("{v} %"));
+            widgets::combo(ui, "fn-n-d0", tr("Ausschaltverzögerung bei Anwesenheit", "Switch-off delay when occupied"), &mut self.night_delay[0], &NIGHT_DELAYS, |v| widgets::fmt_secs(v as u32));
+            widgets::combo(ui, "fn-n-l1", tr("Lichtstärke bei Nichtanwesenheit", "Light level when vacant"), &mut self.night_lvl[1], &LIGHT_LEVELS, |v| format!("{v} %"));
+            widgets::combo(ui, "fn-n-d1", tr("Abschaltverzögerung bei Nichtanwesenheit", "Switch-off delay when vacant"), &mut self.night_delay[1], &NIGHT_DELAYS, |v| if v == EMPTY { tr("Nie", "Never").into() } else { widgets::fmt_secs(v as u32) });
         });
     }
 
@@ -742,13 +743,13 @@ impl FunctionPages {
         let devs = c.data.devices.clone();
         if devs.is_empty() {
             widgets::card(ui, |ui| {
-                ui.label(RichText::new("Keine Leuchten bekannt").size(17.0).strong());
-                widgets::info(ui, "Frage den DALI-Bus ab, um die Leuchten und ihre Lichtszenen zu lesen.");
+                ui.label(RichText::new(tr("Keine Leuchten bekannt", "No luminaires known")).size(17.0).strong());
+                widgets::info(ui, tr("Frage den DALI-Bus ab, um die Leuchten und ihre Lichtszenen zu lesen.", "Query the DALI bus to read the luminaires and their light scenes."));
             });
         }
         let used = scenes_in_use(&devs);
         if used.is_empty() && !devs.is_empty() {
-            widgets::info(ui, "Noch keine Lichtszene angelegt.");
+            widgets::info(ui, tr("Noch keine Lichtszene angelegt.", "No light scene created yet."));
             ui.add_space(6.0);
         }
         let mut act: Option<(u8, u8)> = None; // (0 edit / 1 preview / 2 remove, scene)
@@ -758,17 +759,17 @@ impl FunctionPages {
             widgets::card(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
-                        ui.label(RichText::new(format!("Lichtszene {}", s + 1)).size(19.0).strong());
-                        ui.label(RichText::new(format!("{} Gruppen · {} Geräte", groups.len(), n_dev)).size(16.0).color(widgets::GREY_TEXT()));
+                        ui.label(RichText::new(trf!("Lichtszene {}", "Light scene {}", s + 1)).size(19.0).strong());
+                        ui.label(RichText::new(trf!("{} Gruppen · {} Geräte", "{} groups · {} devices", groups.len(), n_dev)).size(16.0).color(widgets::GREY_TEXT()));
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.add_enabled(can, egui::Button::new("Entfernen")).clicked() {
+                        if ui.add_enabled(can, egui::Button::new(tr("Entfernen", "Remove"))).clicked() {
                             act = Some((2, *s as u8));
                         }
-                        if ui.add_enabled(can, egui::Button::new("Vorschau")).clicked() {
+                        if ui.add_enabled(can, egui::Button::new(tr("Vorschau", "Preview"))).clicked() {
                             act = Some((1, *s as u8));
                         }
-                        if ui.add_enabled(can, egui::Button::new("Bearbeiten")).clicked() {
+                        if ui.add_enabled(can, egui::Button::new(tr("Bearbeiten", "Edit"))).clicked() {
                             act = Some((0, *s as u8));
                         }
                     });
@@ -797,21 +798,21 @@ impl FunctionPages {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             if used.len() < 16 && !devs.is_empty() {
-                if ui.add_enabled(can, egui::Button::new(RichText::new("+ Neue Lichtszene").size(16.0)).fill(CARD_HI()).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
+                if ui.add_enabled(can, egui::Button::new(RichText::new(tr("+ Neue Lichtszene", "+ New light scene")).size(16.0)).fill(CARD_HI()).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
                     self.ask = Some(Ask::CreateScene);
                 }
             }
-            if ui.add_enabled(can, egui::Button::new(RichText::new("DALI-Bus abfragen").size(16.0)).fill(CARD_HI()).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
+            if ui.add_enabled(can, egui::Button::new(RichText::new(tr("DALI-Bus abfragen", "Query DALI bus")).size(16.0)).fill(CARD_HI()).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
                 let d = c.data.clone();
                 self.start(c, "fn-scan", Flow::BusScan, d);
             }
         });
         if used.len() >= 16 {
             ui.add_space(6.0);
-            widgets::info(ui, "Du kannst nur 16 Lichtszenen erstellen. Entferne eine, um eine neue anzulegen.");
+            widgets::info(ui, tr("Du kannst nur 16 Lichtszenen erstellen. Entferne eine, um eine neue anzulegen.", "You can only create 16 light scenes. Remove one to create a new one."));
         }
         ui.add_space(6.0);
-        widgets::info(ui, "Taster, die eine entfernte Lichtszene aufrufen, passt du im Tab Taster an.");
+        widgets::info(ui, tr("Taster, die eine entfernte Lichtszene aufrufen, passt du im Tab Taster an.", "Adjust push buttons that call a removed light scene in the Push buttons tab."));
     }
 
     fn scene_edit_ui(&mut self, ui: &mut egui::Ui, c: &mut PageCtx) {
@@ -819,10 +820,10 @@ impl FunctionPages {
         let data = c.data;
         let devs = &data.devices;
         let label = |sa: u8| devs.iter().find(|d| d.sa == sa).map(|d| d.label()).unwrap_or(format!("A{sa}"));
-        widgets::info(ui, "Die Gruppen sind nach Lichtstärke sortiert. Alle Leuchten einer Gruppe haben dieselbe Lichtstärke.");
+        widgets::info(ui, tr("Die Gruppen sind nach Lichtstärke sortiert. Alle Leuchten einer Gruppe haben dieselbe Lichtstärke.", "The groups are sorted by light level. All luminaires in a group have the same light level."));
         ui.add_space(8.0);
         if self.scene.groups.is_empty() {
-            widgets::info(ui, "Noch keine Gruppe. Lege eine Gruppe an und wähle ihre Leuchten.");
+            widgets::info(ui, tr("Noch keine Gruppe. Lege eine Gruppe an und wähle ihre Leuchten.", "No group yet. Create a group and select its luminaires."));
             ui.add_space(6.0);
         }
         let mut open = None;
@@ -831,14 +832,14 @@ impl FunctionPages {
             widgets::card(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
-                        ui.label(RichText::new(format!("Gruppe {}", k + 1)).size(18.0).strong());
-                        ui.label(RichText::new(format!("Helligkeitsniveau {} %", g.pct)).size(16.0).color(widgets::GREY_TEXT()));
+                        ui.label(RichText::new(trf!("Gruppe {}", "Group {}", k + 1)).size(18.0).strong());
+                        ui.label(RichText::new(trf!("Helligkeitsniveau {} %", "Brightness level {} %", g.pct)).size(16.0).color(widgets::GREY_TEXT()));
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button("Entfernen").clicked() {
+                        if ui.button(tr("Entfernen", "Remove")).clicked() {
                             remove = Some(k);
                         }
-                        if ui.button("Bearbeiten").clicked() {
+                        if ui.button(tr("Bearbeiten", "Edit")).clicked() {
                             open = Some(k);
                         }
                     });
@@ -851,26 +852,26 @@ impl FunctionPages {
         pcts.sort();
         if pcts.windows(2).any(|w| w[0] == w[1]) {
             widgets::card(ui, |ui| {
-                ui.label(RichText::new("Zwei Gruppen mit der gleichen Lichtstärke erkannt").size(17.0).strong().color(CORAL));
-                widgets::info(ui, "Wähle für eine der Gruppen eine andere Lichtstärke, sonst werden sie beim Speichern zu einer Gruppe.");
+                ui.label(RichText::new(tr("Zwei Gruppen mit der gleichen Lichtstärke erkannt", "Two groups with the same light level detected")).size(17.0).strong().color(CORAL));
+                widgets::info(ui, tr("Wähle für eine der Gruppen eine andere Lichtstärke, sonst werden sie beim Speichern zu einer Gruppe.", "Select a different light level for one of the groups, otherwise they are merged into one group when saving."));
             });
         }
         let assigned: usize = self.scene.groups.iter().map(|g| g.devs.len()).sum();
         let total = devs.len();
         ui.horizontal(|ui| {
-            if widgets::grey_button(ui, "+ Gruppe hinzufügen") && assigned < total {
+            if widgets::grey_button(ui, tr("+ Gruppe hinzufügen", "+ Add group")) && assigned < total {
                 self.scene.groups.push(Group { pct: 100, orig: None, devs: Vec::new() });
                 open = Some(self.scene.groups.len() - 1);
             }
-            if ui.add_enabled(can && assigned > 0, egui::Button::new(RichText::new("Vorschau").size(16.0)).fill(CARD_HI()).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
+            if ui.add_enabled(can && assigned > 0, egui::Button::new(RichText::new(tr("Vorschau", "Preview")).size(16.0)).fill(CARD_HI()).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
                 self.save_scene(c, true);
             }
         });
         if assigned >= total {
-            widgets::info(ui, "Alle Leuchten sind einer Gruppe zugewiesen.");
+            widgets::info(ui, tr("Alle Leuchten sind einer Gruppe zugewiesen.", "All luminaires are assigned to a group."));
         }
         if self.scene.dirty {
-            widgets::info(ui, "Nicht gespeicherte Änderungen. Die Vorschau speichert die Szene zuerst.");
+            widgets::info(ui, tr("Nicht gespeicherte Änderungen. Die Vorschau speichert die Szene zuerst.", "Unsaved changes. The preview saves the scene first."));
         }
         if let Some(k) = remove {
             self.scene.groups.remove(k);
@@ -887,15 +888,15 @@ impl FunctionPages {
         }
         let can = self.can_start(c);
         widgets::card(ui, |ui| {
-            ui.label(RichText::new("Lichtstärke für diese Gruppe einstellen").size(17.0).strong());
+            ui.label(RichText::new(tr("Lichtstärke für diese Gruppe einstellen", "Set light level for this group")).size(17.0).strong());
             let g = &mut self.scene.groups[k];
-            if widgets::pct_slider(ui, "Lichtstärke", &mut g.pct, 0, 100) {
+            if widgets::pct_slider(ui, tr("Lichtstärke", "Light level"), &mut g.pct, 0, 100) {
                 self.scene.dirty = true;
             }
             let g = &self.scene.groups[k];
-            widgets::info(ui, &format!("Helligkeitsniveau {} % (DALI-Wert {})", g.pct, g.level()));
+            widgets::info(ui, &trf!("Helligkeitsniveau {} % (DALI-Wert {})", "Brightness level {} % (DALI value {})", g.pct, g.level()));
         });
-        widgets::info(ui, "Tippe eine Leuchte an, um sie in die Gruppe aufzunehmen. Sie blinkt dabei kurz auf.");
+        widgets::info(ui, tr("Tippe eine Leuchte an, um sie in die Gruppe aufzunehmen. Sie blinkt dabei kurz auf.", "Tap a luminaire to add it to the group. It blinks briefly."));
         ui.add_space(6.0);
         let devs = c.data.devices.clone();
         let mut flash = None;
@@ -907,8 +908,8 @@ impl FunctionPages {
             ui.horizontal(|ui| {
                 widgets::zone_dot(ui, z);
                 ui.label(RichText::new(match z {
-                    Some(n) => format!("Zone {n}"),
-                    None => "Ohne Zone".into(),
+                    Some(n) => trf!("Zone {n}", "Zone {n}"),
+                    None => tr("Ohne Zone", "No zone").into(),
                 }).size(18.0).strong());
             });
             ui.add_space(4.0);
@@ -916,7 +917,7 @@ impl FunctionPages {
                 let mut on = self.scene.groups[k].devs.contains(&d.sa);
                 let other = self.scene.groups.iter().enumerate().find(|(j, g)| *j != k && g.devs.contains(&d.sa)).map(|(j, _)| j);
                 let text = match other {
-                    Some(j) => format!("{}  ·  Bereits zugewiesen (Gruppe {})", d.label(), j + 1),
+                    Some(j) => trf!("{}  ·  Bereits zugewiesen (Gruppe {})", "{}  ·  Already assigned (group {})", d.label(), j + 1),
                     None => d.label(),
                 };
                 if widgets::check_row(ui, &mut on, &text, true) {
@@ -944,7 +945,7 @@ impl FunctionPages {
         let can = self.can_start(c);
         widgets::section(ui, "Human Centric Lighting (HCL)");
         let mut on = c.data.hcl_on;
-        if widgets::toggle_row(ui, &mut on, "HCL", "Farbtemperatur und Luxwert folgen dem Tagesverlauf") && can {
+        if widgets::toggle_row(ui, &mut on, "HCL", tr("Farbtemperatur und Luxwert folgen dem Tagesverlauf", "Color temperature and lux level follow the daily curve")) && can {
             let d = c.data.clone();
             if on {
                 // the detector needs the time first; an empty curve gets curve 1
@@ -957,22 +958,22 @@ impl FunctionPages {
         }
         let empty = c.data.hcl[0].0 == EMPTY;
         let mut go = None;
-        if widgets::nav_card(ui, Icon::Curve, "Aktive Kurve", &[if empty { "Keine Kurve gespeichert".into() } else { "Ansehen und bearbeiten".into() }]) {
+        if widgets::nav_card(ui, Icon::Curve, tr("Aktive Kurve", "Active curve"), &[if empty { tr("Keine Kurve gespeichert", "No curve saved").into() } else { tr("Ansehen und bearbeiten", "View and edit").into() }]) {
             go = Some(Page::HclEdit);
         }
         ui.add_space(6.0);
         for n in 1..=2u8 {
-            if widgets::nav_card(ui, Icon::Curve, &format!("Vordefinierte Kurve {n}"), &["Ansehen und übernehmen".into()]) {
+            if widgets::nav_card(ui, Icon::Curve, &trf!("Vordefinierte Kurve {n}", "Predefined curve {n}"), &[tr("Ansehen und übernehmen", "View and apply").into()]) {
                 go = Some(Page::HclView(n));
             }
             ui.add_space(6.0);
         }
-        widgets::section(ui, "Tunable White (TBW) Voreinstellungen");
+        widgets::section(ui, tr("Tunable White (TBW) Voreinstellungen", "Tunable White (TBW) presets"));
         for (i, (k, l)) in c.data.tw_presets.iter().enumerate() {
             if preset_empty(*k) {
                 continue;
             }
-            if widgets::nav_card(ui, Icon::Palette, &format!("Tunable White (TBW) Voreinstellung {}", i + 1), &[format!("Farbtemperatur: {k} K"), fmt_preset_lux(*l)]) {
+            if widgets::nav_card(ui, Icon::Palette, &trf!("Tunable White (TBW) Voreinstellung {}", "Tunable White (TBW) preset {}", i + 1), &[trf!("Farbtemperatur: {k} K", "Color temperature: {k} K"), fmt_preset_lux(*l)]) {
                 self.preset = (i, *k, *l);
                 go = Some(Page::Preset);
             }
@@ -980,12 +981,12 @@ impl FunctionPages {
         }
         match c.data.tw_presets.iter().position(|p| preset_empty(p.0)) {
             Some(i) => {
-                if widgets::grey_button(ui, "+ Neue Voreinstellung") {
+                if widgets::grey_button(ui, tr("+ Neue Voreinstellung", "+ New preset")) {
                     self.preset = (i, 4000, EMPTY);
                     go = Some(Page::Preset);
                 }
             }
-            None => widgets::info(ui, "Du kannst höchstens 4 Voreinstellungen anlegen."),
+            None => widgets::info(ui, tr("Du kannst höchstens 4 Voreinstellungen anlegen.", "You can create at most 4 presets.")),
         }
         if let Some(p) = go {
             self.push(p, c);
@@ -996,26 +997,26 @@ impl FunctionPages {
         let kmin = kelvin_min(c.data);
         let kelvins: Vec<u16> = (kmin..=K_MAX).step_by(100).collect();
         widgets::card(ui, |ui| {
-            widgets::combo(ui, "fn-p-k", "Farbtemperatur", &mut self.preset.1, &kelvins, |k| format!("{k} K"));
+            widgets::combo(ui, "fn-p-k", tr("Farbtemperatur", "Color temperature"), &mut self.preset.1, &kelvins, |k| format!("{k} K"));
         });
-        widgets::section(ui, "Luxwert");
+        widgets::section(ui, tr("Luxwert", "Lux level"));
         let mut follow = self.preset.2 == EMPTY;
-        if widgets::option_list(ui, &mut follow, &[(true, "Zoneneinstellungen für Luxwert beachten".to_string()), (false, "Fester Luxwert".to_string())]) {
+        if widgets::option_list(ui, &mut follow, &[(true, tr("Zoneneinstellungen für Luxwert beachten", "Follow zone settings for lux level").to_string()), (false, tr("Fester Luxwert", "Fixed lux level").to_string())]) {
             self.preset.2 = if follow { EMPTY } else { 500 };
         }
         if !follow {
             widgets::card(ui, |ui| {
-                widgets::combo(ui, "fn-p-l", "Fester Luxwert", &mut self.preset.2, &FIXED_LUX, |l| format!("{l} lx"));
+                widgets::combo(ui, "fn-p-l", tr("Fester Luxwert", "Fixed lux level"), &mut self.preset.2, &FIXED_LUX, |l| format!("{l} lx"));
             });
         }
         if !tw_preset_assigned(c.data) {
             widgets::card(ui, |ui| {
-                ui.label(RichText::new("Kein geeignetes verdrahtetes Eingabegerät gefunden").size(17.0).strong().color(CORAL));
-                widgets::info(ui, "Tunable White lässt sich nur über verdrahtete Eingabegeräte aufrufen. Weise die Voreinstellung unter Taster einem 230V-Eingang zu.");
+                ui.label(RichText::new(tr("Kein geeignetes verdrahtetes Eingabegerät gefunden", "No suitable wired input device found")).size(17.0).strong().color(CORAL));
+                widgets::info(ui, tr("Tunable White lässt sich nur über verdrahtete Eingabegeräte aufrufen. Weise die Voreinstellung unter Taster einem 230V-Eingang zu.", "Tunable White can only be called via wired input devices. Assign the preset to a 230V input under Push buttons."));
             });
         }
         let i = self.preset.0;
-        if !preset_empty(c.data.tw_presets[i].0) && widgets::grey_button(ui, "Voreinstellung entfernen") {
+        if !preset_empty(c.data.tw_presets[i].0) && widgets::grey_button(ui, tr("Voreinstellung entfernen", "Remove preset")) {
             self.ask = Some(Ask::DelPreset(i));
         }
     }
@@ -1024,11 +1025,11 @@ impl FunctionPages {
         let curve = hcl_curve(n);
         widgets::card(ui, |ui| {
             curve_graph(ui, &curve, None);
-            widgets::info(ui, "Linie: Farbtemperatur · Balken: Luxwert");
+            widgets::info(ui, tr("Linie: Farbtemperatur · Balken: Luxwert", "Line: color temperature · Bars: lux level"));
         });
         if c.data.hcl == curve {
-            widgets::info(ui, "Diese Kurve ist die aktive Kurve.");
-        } else if widgets::grey_button(ui, "Als aktive Kurve übernehmen") {
+            widgets::info(ui, tr("Diese Kurve ist die aktive Kurve.", "This curve is the active curve."));
+        } else if widgets::grey_button(ui, tr("Als aktive Kurve übernehmen", "Apply as active curve")) {
             self.ask = Some(Ask::ApplyCurve(n));
         }
     }
@@ -1036,30 +1037,30 @@ impl FunctionPages {
     fn hcl_edit_ui(&mut self, ui: &mut egui::Ui, c: &mut PageCtx) {
         let kmin = kelvin_min(c.data);
         if self.curve_was_empty {
-            widgets::info(ui, "Auf dem Melder ist keine Kurve gespeichert; als Vorlage ist die vordefinierte Kurve 1 geladen.");
+            widgets::info(ui, tr("Auf dem Melder ist keine Kurve gespeichert; als Vorlage ist die vordefinierte Kurve 1 geladen.", "No curve is saved on the detector; predefined curve 1 is loaded as a template."));
             ui.add_space(6.0);
         }
         widgets::card(ui, |ui| {
             if let Some(h) = curve_graph(ui, &self.curve, Some(self.hour)) {
                 self.hour = h;
             }
-            widgets::info(ui, "Linie: Farbtemperatur · Balken: Luxwert. Tippe eine Stunde an, um sie zu wählen.");
+            widgets::info(ui, tr("Linie: Farbtemperatur · Balken: Luxwert. Tippe eine Stunde an, um sie zu wählen.", "Line: color temperature · Bars: lux level. Tap an hour to select it."));
         });
         let h = self.hour.min(23);
         widgets::card(ui, |ui| {
             ui.horizontal(|ui| {
-                widgets::form_label(ui, "Stunde");
+                widgets::form_label(ui, tr("Stunde", "Hour"));
                 if ui.button(RichText::new("◀").size(16.0)).clicked() {
                     self.hour = (h + 23) % 24;
                 }
-                ui.label(RichText::new(format!("{h:02}:00 Uhr")).size(18.0).strong());
+                ui.label(RichText::new(trf!("{h:02}:00 Uhr", "{h:02}:00")).size(18.0).strong());
                 if ui.button(RichText::new("▶").size(16.0)).clicked() {
                     self.hour = (h + 1) % 24;
                 }
             });
             let (k, l) = &mut self.curve[h];
             ui.horizontal(|ui| {
-                widgets::form_label(ui, "Farbtemperatur");
+                widgets::form_label(ui, tr("Farbtemperatur", "Color temperature"));
                 if ui.button(RichText::new(" − ").size(16.0)).clicked() {
                     *k = kelvin_step(*k, false, kmin);
                 }
@@ -1069,7 +1070,7 @@ impl FunctionPages {
                 }
             });
             ui.horizontal(|ui| {
-                widgets::form_label(ui, "Luxwert");
+                widgets::form_label(ui, tr("Luxwert", "Lux level"));
                 if ui.button(RichText::new(" − ").size(16.0)).clicked() {
                     *l = lux_step(*l, false);
                 }
@@ -1078,10 +1079,10 @@ impl FunctionPages {
                     *l = lux_step(*l, true);
                 }
             });
-            widgets::info(ui, &format!("Farbtemperatur {kmin}–{K_MAX} K in Schritten von 100 K, Luxwert 20–{LUX_MAX} lx."));
+            widgets::info(ui, &trf!("Farbtemperatur {kmin}–{K_MAX} K in Schritten von 100 K, Luxwert 20–{LUX_MAX} lx.", "Color temperature {kmin}–{K_MAX} K in steps of 100 K, lux level 20–{LUX_MAX} lx."));
         });
         if c.data.hcl != self.curve {
-            widgets::info(ui, "Geänderte Kurve – mit „Senden“ wird sie zur aktiven Kurve.");
+            widgets::info(ui, tr("Geänderte Kurve – mit „Senden“ wird sie zur aktiven Kurve.", "Changed curve – “Send” makes it the active curve."));
         }
     }
 
@@ -1089,28 +1090,28 @@ impl FunctionPages {
         let d = c.data;
         if d.wl_function == 1 {
             widgets::card(ui, |ui| {
-                ui.label(RichText::new("Wird in der Falttürkonfiguration verwendet").size(17.0).strong().color(CORAL));
-                widgets::info(ui, "Ein Melder kann nicht gleichzeitig zu einer Falttür und zu angrenzenden Bereichen gehören. Entferne zuerst die Falttürkonfiguration.");
+                ui.label(RichText::new(tr("Wird in der Falttürkonfiguration verwendet", "Used in the folding door configuration")).size(17.0).strong().color(CORAL));
+                widgets::info(ui, tr("Ein Melder kann nicht gleichzeitig zu einer Falttür und zu angrenzenden Bereichen gehören. Entferne zuerst die Falttürkonfiguration.", "A detector cannot belong to a folding door and to adjacent areas at the same time. Remove the folding door configuration first."));
             });
             return;
         }
-        widgets::info(ui, "Trage die Netzwerk-IDs von bis zu 16 anderen Meldern ein. Erkennt einer davon Bewegung, schaltet dieser Melder mit der eingestellten Lichtstärke ein.");
+        widgets::info(ui, tr("Trage die Netzwerk-IDs von bis zu 16 anderen Meldern ein. Erkennt einer davon Bewegung, schaltet dieser Melder mit der eingestellten Lichtstärke ein.", "Enter the network IDs of up to 16 other detectors. If one of them detects motion, this detector switches on at the set light level."));
         ui.add_space(4.0);
-        widgets::info(ui, "Jeder eingetragene Melder muss dasselbe auf seiner Seite eingerichtet bekommen: verbinde dich mit ihm, vergib eine eigene Netzwerk-ID und schalte dort angrenzende Bereiche ein.");
+        widgets::info(ui, tr("Jeder eingetragene Melder muss dasselbe auf seiner Seite eingerichtet bekommen: verbinde dich mit ihm, vergib eine eigene Netzwerk-ID und schalte dort angrenzende Bereiche ein.", "Each entered detector must be set up the same way on its side: connect to it, assign its own network ID and switch on adjacent areas there."));
         ui.add_space(8.0);
         let own = d.u8(UC_NETWORK_ID);
         widgets::card(ui, |ui| {
-            ui.label(RichText::new("Dieser Melder").size(17.0).strong());
-            widgets::info(ui, &if own == 0 || own >= 254 { "Noch keine Netzwerk-ID – beim Speichern wird eine freie ID vergeben.".to_string() } else { format!("Netzwerk-ID {own}") });
+            ui.label(RichText::new(tr("Dieser Melder", "This detector")).size(17.0).strong());
+            widgets::info(ui, &if own == 0 || own >= 254 { tr("Noch keine Netzwerk-ID – beim Speichern wird eine freie ID vergeben.", "No network ID yet – a free ID is assigned when saving.").to_string() } else { trf!("Netzwerk-ID {own}", "Network ID {own}") });
         });
-        widgets::section(ui, &format!("Melder ({} von 16)", self.adj_ids.len()));
+        widgets::section(ui, &trf!("Melder ({} von 16)", "Detectors ({} of 16)", self.adj_ids.len()));
         let mut remove = None;
         for (k, id) in self.adj_ids.iter().enumerate() {
             widgets::card(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(format!("Melder mit Netzwerk-ID {id}")).size(17.0));
+                    ui.label(RichText::new(trf!("Melder mit Netzwerk-ID {id}", "Detector with network ID {id}")).size(17.0));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button("Entfernen").clicked() {
+                        if ui.button(tr("Entfernen", "Remove")).clicked() {
                             remove = Some(k);
                         }
                     });
@@ -1122,24 +1123,24 @@ impl FunctionPages {
         }
         if self.adj_ids.len() < 16 {
             ui.horizontal(|ui| {
-                widgets::form_label(ui, "Netzwerk-ID hinzufügen");
+                widgets::form_label(ui, tr("Netzwerk-ID hinzufügen", "Add network ID"));
                 ui.add(egui::DragValue::new(&mut self.adj_add).range(1..=253));
                 let ok = !self.adj_ids.contains(&self.adj_add) && self.adj_add != own && (1..254).contains(&self.adj_add);
-                if ui.add_enabled(ok, egui::Button::new("Hinzufügen")).clicked() {
+                if ui.add_enabled(ok, egui::Button::new(tr("Hinzufügen", "Add"))).clicked() {
                     self.adj_ids.push(self.adj_add);
                     self.adj_add = (1..254u8).find(|i| !self.adj_ids.contains(i) && *i != own).unwrap_or(1);
                 }
             });
         } else {
-            widgets::info(ui, "Es sind höchstens 16 Melder möglich.");
+            widgets::info(ui, tr("Es sind höchstens 16 Melder möglich.", "At most 16 detectors are possible."));
         }
-        widgets::section(ui, "Lichtstärke");
+        widgets::section(ui, tr("Lichtstärke", "Light level"));
         widgets::card(ui, |ui| {
-            widgets::pct_slider(ui, "Lichtstärke", &mut self.adj_level, 0, 100);
-            widgets::info(ui, "Die Lichtstärke ist ein Prozentsatz der Gesamtlichtleistung.");
+            widgets::pct_slider(ui, tr("Lichtstärke", "Light level"), &mut self.adj_level, 0, 100);
+            widgets::info(ui, tr("Die Lichtstärke ist ein Prozentsatz der Gesamtlichtleistung.", "The light level is a percentage of the total light output."));
         });
         if self.adj_ids.is_empty() && d.wl_function == 2 {
-            widgets::info(ui, "Ohne Melder wird die Konfiguration der angrenzenden Bereiche beim Speichern entfernt.");
+            widgets::info(ui, tr("Ohne Melder wird die Konfiguration der angrenzenden Bereiche beim Speichern entfernt.", "Without detectors, the adjacent areas configuration is removed when saving."));
         }
     }
 
@@ -1148,58 +1149,58 @@ impl FunctionPages {
         let d = c.data.clone();
         if d.wl_function == 2 {
             widgets::card(ui, |ui| {
-                ui.label(RichText::new("Wird in angrenzenden Bereichen verwendet").size(17.0).strong().color(CORAL));
-                widgets::info(ui, "Ein Melder kann nicht gleichzeitig zu angrenzenden Bereichen und zu einer Falttür gehören.");
+                ui.label(RichText::new(tr("Wird in angrenzenden Bereichen verwendet", "Used in adjacent areas")).size(17.0).strong().color(CORAL));
+                widgets::info(ui, tr("Ein Melder kann nicht gleichzeitig zu angrenzenden Bereichen und zu einer Falttür gehören.", "A detector cannot belong to adjacent areas and to a folding door at the same time."));
             });
         }
         let count = if d.wl_function == 1 { folding_doors_count(&d.wl_ids) } else { 0 };
         widgets::card(ui, |ui| {
-            ui.label(RichText::new("Stand dieses Melders").size(17.0).strong());
+            ui.label(RichText::new(tr("Stand dieses Melders", "Status of this detector")).size(17.0).strong());
             if count > 0 {
                 let rooms: Vec<String> = d.wl_ids[..8].iter().take_while(|&&x| x != 254).map(|x| x.to_string()).collect();
-                widgets::info(ui, &format!("{count} {} · {} Räume", if count == 1 { "Falttür" } else { "Falttüren" }, rooms.len()));
-                widgets::info(ui, &format!("Netzwerk-IDs der Räume: {}", rooms.join(", ")));
-                widgets::info(ui, &format!("Eigene Netzwerk-ID: {} · Parameter {}", d.u8(UC_NETWORK_ID), d.wl_param));
+                widgets::info(ui, &trf!("{count} {} · {} Räume", "{count} {} · {} rooms", if count == 1 { tr("Falttür", "folding door") } else { tr(tr("Falttüren", "Folding doors"), "folding doors") }, rooms.len()));
+                widgets::info(ui, &trf!("Netzwerk-IDs der Räume: {}", "Network IDs of the rooms: {}", rooms.join(", ")));
+                widgets::info(ui, &trf!("Eigene Netzwerk-ID: {} · Parameter {}", "Own network ID: {} · Parameter {}", d.u8(UC_NETWORK_ID), d.wl_param));
             } else if d.wl_function == 1 {
-                widgets::info(ui, "Falttürkonfiguration vorhanden, aber ungültig.");
+                widgets::info(ui, tr("Falttürkonfiguration vorhanden, aber ungültig.", "Folding door configuration present, but invalid."));
             } else {
-                widgets::info(ui, "Keine Falttürkonfiguration.");
+                widgets::info(ui, tr("Keine Falttürkonfiguration.", "No folding door configuration."));
             }
             match door_input(&d) {
-                Some(i) => widgets::info(ui, &format!("230V-Eingang: Eingabegerät T{} (offen / geschlossen)", i + 1)),
-                None => widgets::info(ui, "Kein 230V-Eingang zugeordnet."),
+                Some(i) => widgets::info(ui, &trf!("230V-Eingang: Eingabegerät T{} (offen / geschlossen)", "230V input: input device T{} (open / closed)", i + 1)),
+                None => widgets::info(ui, tr("Kein 230V-Eingang zugeordnet.", "No 230V input assigned.")),
             }
         });
         if d.wl_function != 2 {
-            widgets::section(ui, "230V-Eingang zuordnen");
+            widgets::section(ui, tr("230V-Eingang zuordnen", "Assign 230V input"));
             let n = (*d.profile.get(P_NUM_PB).unwrap_or(&4)).clamp(1, 4) as usize;
-            let opts: Vec<(usize, String)> = (0..n).map(|i| (i, format!("Eingabegerät T{}", i + 1))).collect();
+            let opts: Vec<(usize, String)> = (0..n).map(|i| (i, trf!("Eingabegerät T{}", "Input device T{}", i + 1))).collect();
             widgets::option_list(ui, &mut self.door_pick, &opts);
-            if ui.add_enabled(can, egui::Button::new(RichText::new("230V-Eingang zuordnen").size(16.0)).fill(CARD_HI()).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
+            if ui.add_enabled(can, egui::Button::new(RichText::new(tr("230V-Eingang zuordnen", "Assign 230V input")).size(16.0)).fill(CARD_HI()).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
                 let mut nd = d.clone();
                 door_assign(&mut nd, self.door_pick);
                 self.start(c, "fn-door-input", Flow::Upload(vec![Block::Wired]), nd);
             }
-            widgets::info(ui, "Der Eingang meldet „Falttür offen“ bzw. „Falttür geschlossen“ für alle Zonen; andere Eingänge mit dieser Funktion werden zurückgesetzt.");
+            widgets::info(ui, tr("Der Eingang meldet „Falttür offen“ bzw. „Falttür geschlossen“ für alle Zonen; andere Eingänge mit dieser Funktion werden zurückgesetzt.", "The input reports “folding door open” or “folding door closed” for all zones; other inputs with this function are reset."));
         }
         let configured = d.wl_function == 1 || d.bit(UC_FUNC1, F1_WIRELESS_LINK) && d.wl_function != 2 || door_input(&d).is_some();
         if configured {
             ui.add_space(8.0);
-            if ui.add_enabled(can, egui::Button::new(RichText::new("Konfiguration entfernen").size(16.0).color(CORAL)).fill(CARD_HI()).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
+            if ui.add_enabled(can, egui::Button::new(RichText::new(tr("Konfiguration entfernen", "Remove configuration")).size(16.0).color(CORAL)).fill(CARD_HI()).corner_radius(22.0).min_size(vec2(160.0, 40.0))).clicked() {
                 self.ask = Some(Ask::DoorsRemove);
             }
         }
         ui.add_space(8.0);
-        widgets::info(ui, "Das Einrichten mehrerer Melder für bis zu 3 Falttüren ist hier nicht enthalten. Du siehst den Stand dieses Melders, ordnest den 230V-Eingang zu oder entfernst die Konfiguration.");
+        widgets::info(ui, tr("Das Einrichten mehrerer Melder für bis zu 3 Falttüren ist hier nicht enthalten. Du siehst den Stand dieses Melders, ordnest den 230V-Eingang zu oder entfernst die Konfiguration.", "Setting up several detectors for up to 3 folding doors is not included here. You can see the status of this detector, assign the 230V input or remove the configuration."));
     }
 
     fn comm_ui(&mut self, ui: &mut egui::Ui, c: &mut PageCtx) {
         let d = c.data;
         let id = d.u8(UC_NETWORK_ID);
         let mut on = d.bit(UC_FUNC1, F1_WIRELESS_SLAVE);
-        let sub = if on && id > 0 { format!("Kommunikations-ID {id}") } else { "Aus".to_string() };
+        let sub = if on && id > 0 { trf!("Kommunikations-ID {id}", "Communication ID {id}") } else { tr("Aus", "Off").to_string() };
         let mut go = false;
-        if widgets::toggle_row(ui, &mut on, "Drahtlose Kommunikation", &sub) {
+        if widgets::toggle_row(ui, &mut on, tr("Drahtlose Kommunikation", "Wireless communication"), &sub) {
             if on {
                 go = true;
             } else {
@@ -1207,11 +1208,11 @@ impl FunctionPages {
             }
         }
         ui.add_space(4.0);
-        if widgets::nav_card(ui, Icon::Link, "Kommunikations-ID einstellen", &[if id == 0 { "Aus".into() } else { format!("ID {id}") }]) {
+        if widgets::nav_card(ui, Icon::Link, tr("Kommunikations-ID einstellen", "Set communication ID"), &[if id == 0 { tr("Aus", "Off").into() } else { format!("ID {id}") }]) {
             go = true;
         }
         ui.add_space(8.0);
-        widgets::info(ui, "Einen Sekundär-Melder verbindest du, indem du dich mit ihm verbindest und dort dieselbe Kommunikations-ID einstellst. Ein verbundener Sekundär-Melder leuchtet grün.");
+        widgets::info(ui, tr("Einen Sekundär-Melder verbindest du, indem du dich mit ihm verbindest und dort dieselbe Kommunikations-ID einstellst. Ein verbundener Sekundär-Melder leuchtet grün.", "To link a secondary detector, connect to it and set the same communication ID there. A linked secondary detector lights up green."));
         if go {
             self.push(Page::CommId, c);
         }
@@ -1220,9 +1221,9 @@ impl FunctionPages {
     fn comm_id_ui(&mut self, ui: &mut egui::Ui, _c: &mut PageCtx) {
         let ids: Vec<u8> = (0..=99).collect();
         widgets::card(ui, |ui| {
-            widgets::combo(ui, "fn-comm-id", "Kommunikations-ID", &mut self.comm_id, &ids, |v| if v == 0 { "Aus".into() } else { v.to_string() });
+            widgets::combo(ui, "fn-comm-id", tr("Kommunikations-ID", "Communication ID"), &mut self.comm_id, &ids, |v| if v == 0 { tr("Aus", "Off").into() } else { v.to_string() });
         });
-        widgets::info(ui, "Wähle eine ID, die kein anderer Master in der Nähe verwendet. „Aus“ schaltet die drahtlose Kommunikation aus.");
+        widgets::info(ui, tr("Wähle eine ID, die kein anderer Master in der Nähe verwendet. „Aus“ schaltet die drahtlose Kommunikation aus.", "Select an ID that no other master nearby uses. “Off” switches wireless communication off."));
     }
 }
 
@@ -1251,7 +1252,7 @@ fn curve_graph(ui: &mut egui::Ui, curve: &[(u16, u16); 24], sel: Option<usize>) 
         p.rect_filled(egui::Rect::from_min_max(pos2(x0, plot.top()), pos2(x0 + bw, plot.bottom())), 4.0, CARD_HI());
     }
     if curve[0].0 == EMPTY {
-        p.text(plot.center(), Align2::CENTER_CENTER, "Keine Kurve gespeichert", FontId::proportional(16.0), MUTED());
+        p.text(plot.center(), Align2::CENTER_CENTER, tr("Keine Kurve gespeichert", "No curve saved"), FontId::proportional(16.0), MUTED());
     } else {
         let mut pts = Vec::new();
         for (h, &(k, l)) in curve.iter().enumerate() {
@@ -1297,8 +1298,8 @@ impl Pages for FunctionPages {
                 let on = d.bit(UC_FUNC1, F1_WIRELESS_SLAVE);
                 vec![card(
                     Icon::Link,
-                    "Master - Sekundär-Melder",
-                    vec![format!("Drahtlose Kommunikation {}", if on { "EIN" } else { "AUS" }), format!("Kommunikations-ID: {}", if id == 0 { "Aus".to_string() } else { id.to_string() })],
+                    tr("Master - Sekundär-Melder", "Master - secondary detectors"),
+                    vec![trf!("Drahtlose Kommunikation {}", "Wireless communication {}", if on { tr("EIN", "ON") } else { tr("AUS", "OFF") }), trf!("Kommunikations-ID: {}", "Communication ID: {}", if id == 0 { tr("Aus", "Off").to_string() } else { id.to_string() })],
                     "fn:comm",
                 )]
             }
@@ -1306,52 +1307,53 @@ impl Pages for FunctionPages {
                 let llm = d.llm();
                 let tw = d.tw_available();
                 if !d.zones_mode() || (llm && !tw) {
-                    let why = if !d.zones_mode() { "Nur verfügbar, wenn Zonen eingerichtet sind" } else { "Im LLM-Modus nicht verfügbar" };
-                    return vec![card(Icon::Info, "Keine Funktionen", vec![why.into()], "fn:none")];
+                    let why = if !d.zones_mode() { tr("Nur verfügbar, wenn Zonen eingerichtet sind", "Only available when zones are set up") } else { tr("Im LLM-Modus nicht verfügbar", "Not available in LLM mode") };
+                    return vec![card(Icon::Info, tr("Keine Funktionen", "No functions"), vec![why.into()], "fn:none")];
                 }
                 let mut v = Vec::new();
                 if !llm {
                     let lines = match d.wl_function {
-                        1 => vec!["Wird in der Falttürkonfiguration verwendet".into()],
-                        2 => vec![format!("{} Melder hinzugefügt", adjacent_members(d).len()), format!("Lichtstärke: {}%", d.wl_param)],
-                        _ => vec!["Nicht eingerichtet".into()],
+                        1 => vec![tr("Wird in der Falttürkonfiguration verwendet", "Used in the folding door configuration").into()],
+                        2 => vec![trf!("{} Melder hinzugefügt", "{} detectors added", adjacent_members(d).len()), trf!("Lichtstärke: {}%", "Light level: {}%", d.wl_param)],
+                        _ => vec![tr("Nicht eingerichtet", "Not set up").into()],
                     };
-                    v.push(card(Icon::Radar, "Angrenzende Bereiche", lines, "fn:adjacent"));
+                    v.push(card(Icon::Radar, tr("Angrenzende Bereiche", "Adjacent areas"), lines, "fn:adjacent"));
                     let n = if d.wl_function == 1 { folding_doors_count(&d.wl_ids) } else { 0 };
                     let mut lines = vec![match (d.wl_function, n) {
-                        (2, _) => "Wird in angrenzenden Bereichen verwendet".to_string(),
-                        (_, 0) => "Nicht eingerichtet".to_string(),
-                        (_, 1) => "1 Falttür".to_string(),
-                        (_, n) => format!("{n} Falttüren"),
+                        (2, _) => tr("Wird in angrenzenden Bereichen verwendet", "Used in adjacent areas").to_string(),
+                        (_, 0) => tr("Nicht eingerichtet", "Not set up").to_string(),
+                        (_, 1) => tr("1 Falttür", "1 folding door").to_string(),
+                        (_, n) => trf!("{n} Falttüren", "{n} folding doors"),
                     }];
                     if let Some(i) = door_input(d) {
-                        lines.push(format!("230V-Eingang: T{}", i + 1));
+                        lines.push(trf!("230V-Eingang: T{}", "230V input: T{}", i + 1));
                     }
-                    v.push(card(Icon::Link, "Falttüren", lines, "fn:doors"));
+                    v.push(card(Icon::Link, tr("Falttüren", "Folding doors"), lines, "fn:doors"));
                 }
                 if tw {
                     let used = d.tw_presets.iter().filter(|p| !preset_empty(p.0)).count();
-                    v.push(card(Icon::Palette, "Tunable White / HCL", vec![format!("HCL: {}", if d.hcl_on { "EIN" } else { "AUS" }), format!("{used} von 4 Voreinstellungen")], "fn:tw"));
+                    v.push(card(Icon::Palette, "Tunable White / HCL", vec![trf!("HCL: {}", "HCL: {}", if d.hcl_on { tr("EIN", "ON") } else { tr("AUS", "OFF") }), trf!("{used} von 4 Voreinstellungen", "{used} of 4 presets")], "fn:tw"));
                 }
                 if !llm {
-                    let mut lines = vec![format!(
+                    let mut lines = vec![trf!(
                         "Anwesenheit {} % · {}",
+                        "Occupied {} % · {}",
                         d.z8(1, Z_PRESENCE_LVL),
                         widgets::fmt_secs(d.z16(1, Z_T_PRESENCE) as u32)
                     )];
                     if !night_assigned(d) {
-                        lines.push("Kein Taster mit Nachtmodus".into());
+                        lines.push(tr("Kein Taster mit Nachtmodus", "No push button with night mode").into());
                     }
-                    v.push(card(Icon::Moon, "Nachtmodus", lines, "fn:night"));
+                    v.push(card(Icon::Moon, tr("Nachtmodus", "Night mode"), lines, "fn:night"));
                     let n = scenes_in_use(&d.devices).len();
                     let line = if d.devices.is_empty() {
-                        "Leuchten noch nicht abgefragt".to_string()
+                        tr("Leuchten noch nicht abgefragt", "Luminaires not queried yet").to_string()
                     } else if n == 0 {
-                        "Keine Lichtszene".to_string()
+                        tr("Keine Lichtszene", "No light scene").to_string()
                     } else {
-                        format!("{n} von 16 Lichtszenen")
+                        trf!("{n} von 16 Lichtszenen", "{n} of 16 light scenes")
                     };
-                    v.push(card(Icon::Scenes, "Lichtszenen", vec![line], "fn:scenes"));
+                    v.push(card(Icon::Scenes, tr("Lichtszenen", "Light scenes"), vec![line], "fn:scenes"));
                 }
                 v
             }

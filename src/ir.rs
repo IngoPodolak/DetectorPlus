@@ -6,6 +6,7 @@
 use crate::ble::{Cmd, Event, Found};
 use crate::graphics;
 use crate::protocol::{self as pr, IrCmd, IrLux, IrSeries, IrSettings, IrTime};
+use crate::i18n::tr;
 use crate::theme::*;
 use crate::urc::{self, Group};
 use crate::urc_ui::{Act, Env, Sub, Tab, UrcPanel};
@@ -18,6 +19,21 @@ enum Step {
     Series,
     Settings(IrSeries),
     Urc(u8),
+}
+
+/// Shown in the adapter search without "Unbekannte Geräte zeigen": devices
+/// that announce the IR gateway service, the adapter used last time, or a
+/// device with the manufacturer's address range that is not one of its
+/// Bluetooth detectors (those are found on the Bluetooth page instead).
+fn likely_adapter(f: &Found, last: &str) -> bool {
+    adapter_like(&f.services, &f.address, &f.name, &f.manufacturer, last)
+}
+
+fn adapter_like(services: &[uuid::Uuid], address: &str, name: &str, manufacturer: &[(u16, Vec<u8>)], last: &str) -> bool {
+    if services.contains(&pr::IRGATE_SERVICE) || (!last.is_empty() && address.eq_ignore_ascii_case(last)) {
+        return true;
+    }
+    address.to_uppercase().starts_with("10:B9:F7") && crate::niko::advert_of(name, manufacturer).is_none()
 }
 
 #[derive(Default, Clone)]
@@ -191,17 +207,17 @@ impl IrTool {
                 let have: Vec<uuid::Uuid> = chars.iter().map(|c| c.uuid).collect();
                 let mut missing: Vec<String> = pr::REQUIRED.iter().filter(|u| !have.contains(u)).map(|u| u.to_string()).collect();
                 if !have.contains(&pr::DALI_TRANSMIT) {
-                    missing.push(format!("{} (IR-Senden)", pr::DALI_TRANSMIT));
+                    missing.push(format!("{} ({})", pr::DALI_TRANSMIT, tr("IR-Senden", "IR transmit")));
                 }
                 if !missing.is_empty() {
-                    self.status = Some((format!("{name} ist kein passender BLE-IR-Adapter (es fehlen: {}). Verbindung wird getrennt.", missing.join(", ")), false));
+                    self.status = Some((trf!("{name} ist kein passender BLE-IR-Adapter (es fehlen: {}). Verbindung wird getrennt.", "{name} is not a suitable BLE-IR adapter (missing: {}). Disconnecting.", missing.join(", ")), false));
                     self.requests.push(Cmd::Disconnect);
                     return;
                 }
                 self.dongle = Some(DongleInfo { name: name.clone(), ..Default::default() });
                 self.rename = name.clone();
                 {
-                    self.status = Some((format!("Verbunden mit {name}"), true));
+                    self.status = Some((trf!("Verbunden mit {name}", "Connected to {name}"), true));
                     self.last_dongle = addr.clone();
                     if let Some(f) = last_dongle_file() {
                         if let Some(d) = f.parent() {
@@ -233,7 +249,7 @@ impl IrTool {
             }
             Event::Disconnected => {
                 if self.dongle.is_some() {
-                    self.status = Some(("Verbindung zum Adapter getrennt.".into(), false));
+                    self.status = Some((tr("Verbindung zum Adapter getrennt.", "Connection to the adapter lost.").into(), false));
                 }
                 self.dongle = None;
                 self.connecting = None;
@@ -265,7 +281,7 @@ impl IrTool {
 
     fn connect(&mut self, f: Found) {
         self.connecting = Some(f.address.clone());
-        self.status = Some((format!("Verbinde mit {}…", if f.name.is_empty() { &f.address } else { &f.name }), true));
+        self.status = Some((trf!("Verbinde mit {}…", "Connecting to {}…", if f.name.is_empty() { &f.address } else { &f.name }), true));
         self.requests.push(Cmd::Connect(f.id));
     }
 
@@ -286,12 +302,12 @@ impl IrTool {
             }
         } else {
             for l in crate::urc::hex_steps(&steps) {
-                self.log.push(format!("· {l} (nicht gesendet)"));
+                self.log.push(trf!("· {l} (nicht gesendet)", "· {l} (not sent)"));
             }
             if self.log.len() > 200 {
                 self.log.drain(..self.log.len() - 200);
             }
-            self.status = Some((format!("{label}: Kein Adapter verbunden – Telegramme nur angezeigt."), false));
+            self.status = Some((trf!("{label}: Kein Adapter verbunden – Telegramme nur angezeigt.", "{label}: No adapter connected – telegrams only shown."), false));
         }
     }
 
@@ -324,7 +340,7 @@ impl IrTool {
                         p.apply_json(&v);
                         let n = p.add_named(v);
                         p.tab = Tab::Config;
-                        p.set_msg(format!("Importiert: {n}"));
+                        p.set_msg(trf!("Importiert: {n}", "Imported: {n}"));
                     }
                 }
             }
@@ -357,8 +373,8 @@ impl IrTool {
         if let Some((label, done, total)) = &self.busy {
             ui.horizontal(|ui| {
                 ui.spinner();
-                let more = if self.queue.is_empty() { String::new() } else { format!(" · {} weitere warten", self.queue.len()) };
-                ui.label(format!("{label}: {done} von {total} Telegrammen{more}"));
+                let more = if self.queue.is_empty() { String::new() } else { trf!(" · {} weitere warten", " · {} more waiting", self.queue.len()) };
+                ui.label(trf!("{label}: {done} von {total} Telegrammen{more}", "{label}: {done} of {total} telegrams{more}"));
             });
         }
         let Some(p) = &mut self.urc else {
@@ -369,9 +385,9 @@ impl IrTool {
         ui.add_space(10.0);
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new("Gesendete Telegramme").size(17.0).strong());
+            ui.label(RichText::new(tr("Gesendete Telegramme", "Sent telegrams")).size(17.0).strong());
             if self.log.is_empty() {
-                ui.label(RichText::new("Noch nichts gesendet.").color(MUTED()));
+                ui.label(RichText::new(tr("Noch nichts gesendet.", "Nothing sent yet.")).color(MUTED()));
             }
             for l in self.log.iter().rev().take(8) {
                 ui.label(RichText::new(l).monospace().small().color(MUTED()));
@@ -390,34 +406,34 @@ impl IrTool {
                 ui.vertical(|ui| {
                     match &self.dongle {
                         Some(d) => {
-                            ui.label(RichText::new(format!("Adapter: {}", d.name)).strong());
+                            ui.label(RichText::new(trf!("Adapter: {}", "Adapter: {}", d.name)).strong());
                             let mut info = Vec::new();
                             if let Some(b) = d.battery {
-                                info.push(format!("Akku {b} %"));
+                                info.push(trf!("Akku {b} %", "Battery {b}%"));
                             }
                             if !d.firmware.is_empty() {
-                                info.push(format!("Produkt {}", d.firmware));
+                                info.push(trf!("Produkt {}", "Product {}", d.firmware));
                             }
                             if !d.software.is_empty() {
-                                info.push(format!("Software {}", d.software));
+                                info.push(trf!("Software {}", "Software {}", d.software));
                             }
                             ui.label(RichText::new(info.join(" · ")).small().color(MUTED()));
                             if let Some(b) = pr::firmware_build(&d.software) {
                                 if b < pr::MIN_FIRMWARE_BUILD {
-                                    ui.label(RichText::new(format!("Adapter-Firmware veraltet (Build {b}, nötig {}). Bitte zuerst mit der Handy-App aktualisieren.", pr::MIN_FIRMWARE_BUILD)).small().color(AMBER_TEXT()));
+                                    ui.label(RichText::new(trf!("Adapter-Firmware veraltet (Build {b}, nötig {}). Bitte zuerst mit der Handy-App aktualisieren.", "Adapter firmware outdated (build {b}, {} required). Please update it with the phone app first.", pr::MIN_FIRMWARE_BUILD)).small().color(AMBER_TEXT()));
                                 }
                             }
                             if d.battery.map(|b| b < 20).unwrap_or(false) {
-                                ui.label(RichText::new("Akku des Adapters fast leer.").small().color(AMBER_TEXT()));
+                                ui.label(RichText::new(tr("Akku des Adapters fast leer.", "Adapter battery almost empty.")).small().color(AMBER_TEXT()));
                             }
                         }
                         None if self.without_dongle => {
-                            ui.label(RichText::new("Ohne Adapter").strong());
-                            ui.label(RichText::new("Telegramme werden nur angezeigt, nicht gesendet.").small().color(MUTED()));
+                            ui.label(RichText::new(tr("Ohne Adapter", "No adapter")).strong());
+                            ui.label(RichText::new(tr("Telegramme werden nur angezeigt, nicht gesendet.", "Telegrams are only shown, not sent.")).small().color(MUTED()));
                         }
                         None => {
-                            ui.label(RichText::new("Kein Adapter verbunden").strong());
-                            ui.label(RichText::new("Verbinde den BLE-IR-Adapter, um Infrarot-Melder einzustellen.").small().color(MUTED()));
+                            ui.label(RichText::new(tr("Kein Adapter verbunden", "No adapter connected")).strong());
+                            ui.label(RichText::new(tr("Verbinde den BLE-IR-Adapter, um Infrarot-Melder einzustellen.", "Connect the BLE-IR adapter to set up infrared detectors.")).small().color(MUTED()));
                         }
                     }
                 });
@@ -434,10 +450,10 @@ impl IrTool {
 
     fn dongle_button(&mut self, ui: &mut egui::Ui) {
         if self.dongle.is_some() {
-            if ui.button("Trennen").clicked() {
+            if ui.button(tr("Trennen", "Disconnect")).clicked() {
                 self.requests.push(Cmd::Disconnect);
             }
-        } else if self.step != Step::FindDongle && ui.button("Adapter suchen").clicked() {
+        } else if self.step != Step::FindDongle && ui.button(tr("Adapter suchen", "Search adapter")).clicked() {
             self.start_find();
         }
     }
@@ -450,14 +466,14 @@ impl IrTool {
     }
 
     fn dongle_type_ui(&mut self, ui: &mut egui::Ui) {
-        ui.label(RichText::new("Welchen Adapter verwendest du?").size(22.0).strong());
+        ui.label(RichText::new(tr("Welchen Adapter verwendest du?", "Which adapter are you using?")).size(22.0).strong());
         ui.add_space(10.0);
         let mut pick = None;
         ui.horizontal_wrapped(|ui| {
             for (k, title, text, enabled) in [
-                (1, "BLE-IR-Adapter", "Bluetooth-Adapter (Universal RC), der Infrarot-Befehle an den Melder sendet.", true),
-                (0, "Audio-Adapter", "Infrarot-Adapter für die Kopfhörerbuchse – am PC nicht nutzbar.", false),
-                (2, "Ohne Adapter fortfahren", "Einstellungen ansehen, Telegramme werden nur angezeigt.", true),
+                (1, tr("BLE-IR-Adapter", "BLE-IR adapter"), tr("Bluetooth-Adapter (Universal RC), der Infrarot-Befehle an den Melder sendet.", "Bluetooth adapter (Universal RC) that sends infrared commands to the detector."), true),
+                (0, tr("Audio-Adapter", "Audio adapter"), tr("Infrarot-Adapter für die Kopfhörerbuchse – am PC nicht nutzbar.", "Infrared adapter for the headphone jack – not usable on a PC."), false),
+                (2, tr("Ohne Adapter fortfahren", "Continue without adapter"), tr("Einstellungen ansehen, Telegramme werden nur angezeigt.", "View settings; telegrams are only shown."), true),
             ] {
                 let w = ui.available_width().min(300.0);
                 let (r, resp) = ui.allocate_exact_size(vec2(w, 130.0), if enabled { Sense::click() } else { Sense::hover() });
@@ -486,26 +502,26 @@ impl IrTool {
 
     fn find_ui(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.label(RichText::new(if self.scanning { "Suche nach BLE-IR-Adaptern…" } else { "BLE-IR-Adapter" }).size(22.0).strong());
+            ui.label(RichText::new(if self.scanning { tr("Suche nach BLE-IR-Adaptern…", "Searching for BLE-IR adapters…") } else { tr("BLE-IR-Adapter", "BLE-IR adapter") }).size(22.0).strong());
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("⟳ Neu suchen").clicked() {
+                if ui.button(tr("⟳ Neu suchen", "⟳ Search again")).clicked() {
                     self.found.clear();
                     self.requests.push(Cmd::StartScan);
                 }
-                ui.checkbox(&mut self.show_all, "Alle Bluetooth-Geräte zeigen");
+                ui.checkbox(&mut self.show_all, tr("Unbekannte Geräte zeigen", "Show unknown devices"));
             });
         });
-        ui.label(RichText::new("Schalte den Adapter ein und halte ihn in die Nähe des PCs.").color(MUTED()));
+        ui.label(RichText::new(tr("Schalte den Adapter ein und halte ihn in die Nähe des PCs.", "Turn on the adapter and hold it near the PC.")).color(MUTED()));
         ui.add_space(8.0);
         let mut list: Vec<Found> = self
             .found
             .iter()
-            .filter(|f| self.show_all || f.services.contains(&pr::IRGATE_SERVICE) || f.address.to_uppercase().starts_with("10:B9:F7") || f.address.eq_ignore_ascii_case(&self.last_dongle))
+            .filter(|f| self.show_all || likely_adapter(f, &self.last_dongle))
             .cloned()
             .collect();
         list.sort_by_key(|f| -(f.rssi.unwrap_or(-127) as i32));
         if list.is_empty() {
-            ui.label(RichText::new("Noch kein Adapter gefunden. Wenn dein Adapter nicht erscheint, aktiviere „Alle Bluetooth-Geräte zeigen“.").color(MUTED()));
+            ui.label(RichText::new(tr("Noch kein Adapter gefunden. Wenn dein Adapter nicht erscheint, aktiviere „Unbekannte Geräte zeigen“.", "No adapter found yet. If your adapter does not appear, turn on \"Show unknown devices\".")).color(MUTED()));
         }
         let mut connect = None;
         for f in list {
@@ -516,19 +532,19 @@ impl IrTool {
                     let is_gate = f.services.contains(&pr::IRGATE_SERVICE);
                     graphics::adapter_icon(ui.painter(), r.center(), if is_gate { SKY } else { LINE() });
                     ui.vertical(|ui| {
-                        ui.label(RichText::new(if f.name.is_empty() { "(ohne Namen)" } else { &f.name }).strong());
+                        ui.label(RichText::new(if f.name.is_empty() { tr("(ohne Namen)", "(no name)") } else { &f.name }).strong());
                         let mut t = format!("{} · {} dBm", f.address, f.rssi.unwrap_or(0));
                         if is_gate {
-                            t.push_str(" · IR-Adapter");
+                            t.push_str(tr(" · IR-Adapter", " · IR adapter"));
                         }
                         if f.address.eq_ignore_ascii_case(&self.last_dongle) {
-                            t.push_str(" · zuletzt verwendet");
+                            t.push_str(tr(" · zuletzt verwendet", " · last used"));
                         }
                         ui.label(RichText::new(t).small().color(MUTED()));
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let busy = self.connecting.as_deref() == Some(f.address.as_str());
-                        if ui.add_enabled(self.connecting.is_none(), egui::Button::new(if busy { "Verbinde…" } else { "Verbinden" })).clicked() {
+                        if ui.add_enabled(self.connecting.is_none(), egui::Button::new(if busy { tr("Verbinde…", "Connecting…") } else { tr("Verbinden", "Connect") })).clicked() {
                             connect = Some(f.clone());
                         }
                     });
@@ -567,10 +583,10 @@ impl IrTool {
     }
 
     fn series_ui(&mut self, ui: &mut egui::Ui) {
-        ui.label(title("Welchen Infrarot-Melder möchtest du einstellen?", title_size(ui, 24.0)));
-        ui.label(RichText::new("Typ oder Artikelnummer steht auf dem Typenschild des Melders.").color(MUTED()));
+        ui.label(title(tr("Welchen Infrarot-Melder möchtest du einstellen?", "Which infrared detector do you want to set up?"), title_size(ui, 24.0)));
+        ui.label(RichText::new(tr("Typ oder Artikelnummer steht auf dem Typenschild des Melders.", "The type or article number is on the detector's rating plate.")).color(MUTED()));
         ui.add_space(8.0);
-        ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("🔍 Name oder Artikelnummer suchen").desired_width(ui.available_width().min(420.0)));
+        ui.add(egui::TextEdit::singleline(&mut self.search).hint_text(tr("🔍 Name oder Artikelnummer suchen", "🔍 Search name or article number")).desired_width(ui.available_width().min(420.0)));
         ui.add_space(8.0);
         let q = self.search.trim().to_lowercase();
         let hit = |s: &str| q.is_empty() || s.to_lowercase().contains(&q);
@@ -579,17 +595,17 @@ impl IrTool {
         // the Niko IR series with their own settings page
         let niko: Vec<IrSeries> = IrSeries::ALL.into_iter().filter(|s| hit(s.name()) || hit("niko")).collect();
         if !niko.is_empty() {
-            ui.label(RichText::new("Niko IR-Melder (41-400 / 41-700)").size(18.0).family(bold()));
+            ui.label(RichText::new(tr("Niko IR-Melder (41-400 / 41-700)", "Niko IR detectors (41-400 / 41-700)")).size(18.0).family(bold()));
             ui.add_space(4.0);
             for s in niko {
-                if Self::catalog_row(ui, SKY, s.name(), &format!("{} Kanal{} · Luxwert, Nachlaufzeit, Befehle", s.channels(), if s.channels() > 1 { "e" } else { "" }), s == IrSeries::S41400) {
+                if Self::catalog_row(ui, SKY, s.name(), &if s.channels() > 1 { trf!("{} Kanäle · Luxwert, Nachlaufzeit, Befehle", "{} channels · lux level, switch-off delay, commands", s.channels()) } else { trf!("{} Kanal · Luxwert, Nachlaufzeit, Befehle", "{} channel · lux level, switch-off delay, commands", s.channels()) }, s == IrSeries::S41400) {
                     pick = Some(s);
                 }
             }
             ui.add_space(6.0);
         }
         for g in Group::ALL {
-            let list: Vec<&urc::Product> = urc::PRODUCTS.iter().filter(|p| p.group == g && (hit(p.name) || hit(p.art))).collect();
+            let list: Vec<&urc::Product> = urc::PRODUCTS.iter().filter(|p| p.group == g && (hit(p.name) || hit(&p.display_name()) || hit(p.art))).collect();
             if list.is_empty() {
                 continue;
             }
@@ -599,13 +615,13 @@ impl IrTool {
                 let caps = urc::caps(p.ty);
                 let col = egui::Color32::from_rgb((p.color >> 16) as u8, (p.color >> 8) as u8, p.color as u8);
                 let kind = match caps.family {
-                    urc::Family::Standard => "Luxwert, Zeit, Empfindlichkeit",
-                    urc::Family::DaliBroadcast => "Luxwert, Zeit, Standby",
-                    urc::Family::DaliBasic => "DALI Basic · Zonen, Status, EnOcean",
-                    urc::Family::DaliComfort => "DALI Comfort · Zonen, Szenen, HLK, Status",
-                    urc::Family::Duo => "2 Kanäle",
+                    urc::Family::Standard => tr("Luxwert, Zeit, Empfindlichkeit", "Lux level, time, sensitivity"),
+                    urc::Family::DaliBroadcast => tr("Luxwert, Zeit, Standby", "Lux level, time, standby"),
+                    urc::Family::DaliBasic => tr("DALI Basic · Zonen, Status, EnOcean", "DALI Basic · zones, status, EnOcean"),
+                    urc::Family::DaliComfort => tr("DALI Comfort · Zonen, Szenen, HLK, Status", "DALI Comfort · zones, scenes, HVAC, status"),
+                    urc::Family::Duo => tr("2 Kanäle", "2 channels"),
                 };
-                if Self::catalog_row(ui, col, p.name, &format!("Art.-Nr. {} · {} · {}", p.art, caps.proto.name(), kind), g != Group::Outdoor) {
+                if Self::catalog_row(ui, col, &p.display_name(), &trf!("Art.-Nr. {} · {} · {}", "Art. no. {} · {} · {}", p.art, caps.proto.name(), kind), g != Group::Outdoor) {
                     pick_urc = Some(p.ty);
                 }
             }
@@ -631,16 +647,16 @@ impl IrTool {
         let phone = compact(ui);
         if ui.available_width() < 560.0 {
             // narrow smartphone: button above the title so the title can wrap
-            if ui.button("‹ Melder wählen").clicked() {
+            if ui.button(tr("‹ Melder wählen", "‹ Choose detector")).clicked() {
                 self.step = Step::Series;
             }
-            ui.label(RichText::new(format!("Infrarot-Melder {}", s.name())).size(19.0).strong());
+            ui.label(RichText::new(trf!("Infrarot-Melder {}", "Infrared detector {}", s.name())).size(19.0).strong());
         } else {
             ui.horizontal(|ui| {
-                if ui.button("‹ Melder wählen").clicked() {
+                if ui.button(tr("‹ Melder wählen", "‹ Choose detector")).clicked() {
                     self.step = Step::Series;
                 }
-                ui.label(RichText::new(format!("Infrarot-Melder {}", s.name())).size(22.0).strong());
+                ui.label(RichText::new(trf!("Infrarot-Melder {}", "Infrared detector {}", s.name())).size(22.0).strong());
             });
         }
         // label column and dropdown width that fit the window
@@ -648,15 +664,15 @@ impl IrTool {
         ui.add_space(6.0);
         egui::Frame::new().fill(SKY_LIGHT()).corner_radius(14.0).inner_margin(14).show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new("Richte den Adapter auf den Melder").strong().color(TEXT()));
-            ui.label(RichText::new("Halte den Adapter auf den Melder gerichtet, bis die LED des Melders grün blinkt.").color(MUTED()));
+            ui.label(RichText::new(tr("Richte den Adapter auf den Melder", "Point the adapter at the detector")).strong().color(TEXT()));
+            ui.label(RichText::new(tr("Halte den Adapter auf den Melder gerichtet, bis die LED des Melders grün blinkt.", "Keep the adapter pointed at the detector until the detector's LED flashes green.")).color(MUTED()));
         });
         ui.add_space(8.0);
         let busy = self.busy.is_some();
         if let Some((label, done, total)) = &self.busy {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label(format!("{label}: {done} von {total} Telegrammen"));
+                ui.label(trf!("{label}: {done} von {total} Telegrammen", "{label}: {done} of {total} telegrams"));
             });
             ui.add(egui::ProgressBar::new(if *total > 0 { *done as f32 / *total as f32 } else { 0.0 }).desired_width(ui.available_width().min(400.0)));
             ui.add_space(6.0);
@@ -665,14 +681,14 @@ impl IrTool {
         let mut send = false;
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new("Luxwert und Nachlaufzeit").size(18.0).strong());
+            ui.label(RichText::new(tr("Luxwert und Nachlaufzeit", "Lux level and switch-off delay")).size(18.0).strong());
             for ch in 1..=s.channels() {
                 if s.channels() > 1 {
-                    ui.label(RichText::new(format!("Kanal {ch}")).strong().color(AMBER_TEXT()));
+                    ui.label(RichText::new(trf!("Kanal {ch}", "Channel {ch}")).strong().color(AMBER_TEXT()));
                 }
                 let (lux, time) = if ch == 1 { (&mut self.settings.lux1, &mut self.settings.time1) } else { (&mut self.settings.lux2, &mut self.settings.time2) };
                 ui.horizontal(|ui| {
-                    ui.add_sized([lw, 24.0], egui::Label::new("Luxwert"));
+                    ui.add_sized([lw, 24.0], egui::Label::new(tr("Luxwert", "Lux level")));
                     egui::ComboBox::from_id_salt(("irlux", ch)).width(cw).selected_text(lux.label()).show_ui(ui, |ui| {
                         for o in s.lux_options() {
                             ui.selectable_value(lux, o, o.label());
@@ -680,7 +696,7 @@ impl IrTool {
                     });
                 });
                 ui.horizontal(|ui| {
-                    ui.add_sized([lw, 24.0], egui::Label::new("Nachlaufzeit"));
+                    ui.add_sized([lw, 24.0], egui::Label::new(tr("Nachlaufzeit", "Switch-off delay")));
                     egui::ComboBox::from_id_salt(("irtime", ch)).width(cw).selected_text(time.label()).show_ui(ui, |ui| {
                         for o in s.time_options() {
                             ui.selectable_value(time, o, o.label());
@@ -689,58 +705,58 @@ impl IrTool {
                 });
             }
             ui.add_space(6.0);
-            if ui.add_enabled(!busy, pill("Einstellungen senden")).clicked() {
+            if ui.add_enabled(!busy, pill(tr("Einstellungen senden", "Send settings"))).clicked() {
                 send = true;
             }
         });
         if send {
             let st = self.settings;
-            self.run("Einstellungen senden", pr::settings_steps(s, &st));
+            self.run(tr("Einstellungen senden", "Send settings"), pr::settings_steps(s, &st));
         }
         ui.add_space(8.0);
         // commands
         let mut cmd: Option<(&str, Vec<pr::Step>)> = None;
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new("Befehle").size(18.0).strong());
+            ui.label(RichText::new(tr("Befehle", "Commands")).size(18.0).strong());
             ui.add_enabled_ui(!busy, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     if !self.walk_running {
-                        if ui.button("Gehtest starten").clicked() {
-                            cmd = Some(("Gehtest starten", pr::command_steps(s, IrCmd::TestOn)));
+                        if ui.button(tr("Gehtest starten", "Start walk test")).clicked() {
+                            cmd = Some((tr("Gehtest starten", "Start walk test"), pr::command_steps(s, IrCmd::TestOn)));
                             self.walk_running = true;
                         }
-                    } else if ui.button("Gehtest beenden").clicked() {
-                        cmd = Some(("Gehtest beenden", pr::command_steps(s, IrCmd::TestOff)));
+                    } else if ui.button(tr("Gehtest beenden", "End walk test")).clicked() {
+                        cmd = Some((tr("Gehtest beenden", "End walk test"), pr::command_steps(s, IrCmd::TestOff)));
                         self.walk_running = false;
                     }
-                    if ui.button("Melder-LED ein/aus").clicked() {
-                        cmd = Some(("LED ein/aus", pr::command_steps(s, IrCmd::IndicationOnOff)));
+                    if ui.button(tr("Melder-LED ein/aus", "Detector LED on/off")).clicked() {
+                        cmd = Some((tr("LED ein/aus", "LED on/off"), pr::command_steps(s, IrCmd::IndicationOnOff)));
                     }
-                    if s.supports(IrCmd::Auto) && ui.button("Licht automatisch").clicked() {
-                        cmd = Some(("Automatik", pr::command_steps(s, IrCmd::Auto)));
+                    if s.supports(IrCmd::Auto) && ui.button(tr("Licht automatisch", "Light automatic")).clicked() {
+                        cmd = Some((tr("Automatik", "Automatic"), pr::command_steps(s, IrCmd::Auto)));
                     }
                     for ch in 1..=s.channels() {
                         let (on, st) = if ch == 1 { (IrCmd::LightOnOffCh1, IrCmd::StatusCh1) } else { (IrCmd::LightOnOffCh2, IrCmd::StatusCh2) };
-                        let suffix = if s.channels() > 1 { format!(" (Kanal {ch})") } else { String::new() };
-                        if s.supports(on) && ui.button(format!("Licht dauerhaft ein/aus{suffix}")).clicked() {
-                            cmd = Some(("Licht ein/aus", pr::command_steps(s, on)));
+                        let suffix = if s.channels() > 1 { trf!(" (Kanal {ch})", " (channel {ch})") } else { String::new() };
+                        if s.supports(on) && ui.button(trf!("Licht dauerhaft ein/aus{suffix}", "Light permanently on/off{suffix}")).clicked() {
+                            cmd = Some((tr("Licht ein/aus", "Light on/off"), pr::command_steps(s, on)));
                         }
-                        if s.supports(st) && ui.button(format!("Lux/Zeit anzeigen{suffix}")).clicked() {
-                            cmd = Some(("Status", pr::command_steps(s, st)));
+                        if s.supports(st) && ui.button(trf!("Lux/Zeit anzeigen{suffix}", "Show lux/time{suffix}")).clicked() {
+                            cmd = Some((tr("Status", "Status"), pr::command_steps(s, st)));
                         }
-                        if ui.button(format!("Luxwert einlernen{suffix}")).clicked() {
+                        if ui.button(trf!("Luxwert einlernen{suffix}", "Learn lux level{suffix}")).clicked() {
                             let mut st = IrSettings { lux1: IrLux::NoChange, time1: IrTime::NoChange, lux2: IrLux::NoChange, time2: IrTime::NoChange };
                             if ch == 1 {
                                 st.lux1 = IrLux::Learn;
                             } else {
                                 st.lux2 = IrLux::Learn;
                             }
-                            cmd = Some(("Luxwert einlernen", pr::settings_steps(s, &st)));
+                            cmd = Some((tr("Luxwert einlernen", "Learn lux level"), pr::settings_steps(s, &st)));
                         }
                     }
-                    if ui.add(egui::Button::new(RichText::new("Werkseinstellungen").color(CORAL))).clicked() {
-                        cmd = Some(("Werkseinstellungen", pr::command_steps(s, IrCmd::FactoryReset)));
+                    if ui.add(egui::Button::new(RichText::new(tr("Werkseinstellungen", "Factory settings")).color(CORAL))).clicked() {
+                        cmd = Some((tr("Werkseinstellungen", "Factory settings"), pr::command_steps(s, IrCmd::FactoryReset)));
                     }
                 });
             });
@@ -752,14 +768,14 @@ impl IrTool {
         if let Some(d) = self.dongle.clone() {
             card_frame().show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.label(RichText::new("Adapter").size(18.0).strong());
-                ui.label(RichText::new(format!("{} {} · Seriennr. {} · Produkt {} · Software {}", d.manufacturer, d.model, d.serial, d.firmware, d.software)).small().color(MUTED()));
+                ui.label(RichText::new(tr("Adapter", "Adapter")).size(18.0).strong());
+                ui.label(RichText::new(trf!("{} {} · Seriennr. {} · Produkt {} · Software {}", "{} {} · Serial no. {} · Product {} · Software {}", d.manufacturer, d.model, d.serial, d.firmware, d.software)).small().color(MUTED()));
                 if let Some(a) = d.ambient {
-                    ui.label(RichText::new(format!("Umgebungslicht-Messwert: {a}")).small().color(MUTED()));
+                    ui.label(RichText::new(trf!("Umgebungslicht-Messwert: {a}", "Ambient light reading: {a}")).small().color(MUTED()));
                 }
                 ui.horizontal_wrapped(|ui| {
                     ui.add(egui::TextEdit::singleline(&mut self.rename).desired_width(ui.available_width().min(200.0)));
-                    if ui.button("Adapter umbenennen").clicked() && !self.rename.trim().is_empty() {
+                    if ui.button(tr("Adapter umbenennen", "Rename adapter")).clicked() && !self.rename.trim().is_empty() {
                         self.requests.push(Cmd::WriteTo(pr::DEVICE_NAME, self.rename.trim().as_bytes().to_vec()));
                     }
                 });
@@ -768,13 +784,39 @@ impl IrTool {
         }
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new("Gesendete Telegramme").size(18.0).strong());
+            ui.label(RichText::new(tr("Gesendete Telegramme", "Sent telegrams")).size(18.0).strong());
             if self.log.is_empty() {
-                ui.label(RichText::new("Noch nichts gesendet.").color(MUTED()));
+                ui.label(RichText::new(tr("Noch nichts gesendet.", "Nothing sent yet.")).color(MUTED()));
             }
             for l in self.log.iter().rev().take(12) {
                 ui.label(RichText::new(l).monospace().color(MUTED()));
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn adapter_search_hides_other_devices() {
+        let none: Vec<(u16, Vec<u8>)> = Vec::new();
+        // the IR gateway service or the adapter used last time: shown
+        assert!(adapter_like(&[pr::IRGATE_SERVICE], "AA:BB:CC:00:11:22", "", &none, ""));
+        assert!(adapter_like(&[], "AA:BB:CC:00:11:22", "", &none, "aa:bb:cc:00:11:22"));
+        // any other Bluetooth device (phone, headphones …): hidden
+        assert!(!adapter_like(&[], "AA:BB:CC:00:11:22", "Kopfhörer", &none, ""));
+        // a Bluetooth detector of the manufacturer: hidden (not an adapter)
+        let mut d = vec![0x10, 0xB9, 0xF7, 0x0F, 0x57, 0x34, 5];
+        let mut name = b"Buero 1".to_vec();
+        name.resize(14, 0);
+        d.extend_from_slice(&name);
+        d.extend_from_slice(&[0, 1, 0]);
+        d.resize(24, 0);
+        assert!(!adapter_like(&[], "10:B9:F7:0F:57:34", "", &[(0x0059, d)], ""));
+        assert!(!adapter_like(&[], "10:B9:F7:0F:57:35", "Niko Boot", &none, ""));
+        // the manufacturer's address range without a detector advert: shown
+        assert!(adapter_like(&[], "10:B9:F7:22:33:44", "IR", &none, ""));
     }
 }

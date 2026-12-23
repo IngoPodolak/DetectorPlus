@@ -8,6 +8,7 @@ use crate::ble::{Ble, Cmd, Event};
 use crate::detector::DetectorTool;
 use crate::graphics;
 use crate::ir::IrTool;
+use crate::i18n::{Sprache, tr};
 use crate::theme::*;
 use eframe::egui::{self, Align2, Color32, FontId, RichText, Sense, Stroke, pos2, vec2};
 
@@ -52,10 +53,10 @@ impl View {
     }
     fn label(self) -> &'static str {
         match self {
-            View::Phone => "Smartphone (hochkant)",
-            View::PhoneLandscape => "Smartphone (quer)",
-            View::Tablet => "Tablet (quer)",
-            View::TabletPortrait => "Tablet (hochkant)",
+            View::Phone => tr("Smartphone (hochkant)", "Smartphone (portrait)"),
+            View::PhoneLandscape => tr("Smartphone (quer)", "Smartphone (landscape)"),
+            View::Tablet => tr("Tablet (quer)", "Tablet (landscape)"),
+            View::TabletPortrait => tr("Tablet (hochkant)", "Tablet (portrait)"),
         }
     }
     /// The same device turned by 90°.
@@ -100,6 +101,8 @@ pub struct DetectorApp {
     page_shown_at: f64,
     /// the light/dark choice is saved for the next start (not in screenshot runs)
     save_theme: bool,
+    /// the language choice is saved for the next start (not in screenshot runs)
+    save_lang: bool,
     /// updating the app itself (GitHub releases)
     update: crate::appupdate::AppUpdate,
     update_checked: bool,
@@ -113,6 +116,12 @@ impl DetectorApp {
         let saved = if screenshot.is_none() { load_saved() } else { None };
         set_mode(asked.or(saved).unwrap_or(if screenshot.is_some() { Darstellung::Hell } else { Darstellung::System }));
         let save_theme = screenshot.is_none() && asked.is_none();
+        // language: `--lang de|en|system` for this run, otherwise the saved
+        // choice; the first start follows the system, screenshots are German
+        let lang_asked = crate::i18n::from_args();
+        let lang_saved = if screenshot.is_none() { crate::i18n::load_saved() } else { None };
+        crate::i18n::set_choice(lang_asked.or(lang_saved).unwrap_or(if screenshot.is_some() { Sprache::Deutsch } else { Sprache::System }));
+        let save_lang = screenshot.is_none() && lang_asked.is_none();
         let mut detectors = DetectorTool::new();
         let mut ir = IrTool::new();
         ir.persist = screenshot.is_none();
@@ -218,8 +227,8 @@ impl DetectorApp {
             ir,
             ble: None,
             ble_state: String::new(),
-            project: "Mein Projekt".into(),
-            projects: vec!["Mein Projekt".into()],
+            project: tr("Mein Projekt", "My project").into(),
+            projects: vec![tr("Mein Projekt", "My project").into()],
             new_project: String::new(),
             screenshot,
             frame: 0,
@@ -230,6 +239,7 @@ impl DetectorApp {
             drawer_open,
             page_shown_at: 0.0,
             save_theme,
+            save_lang,
             update,
             update_checked: false,
         }
@@ -240,7 +250,7 @@ impl DetectorApp {
     fn ble_send(&mut self, ctx: &egui::Context, cmd: Cmd) {
         if self.ble.is_none() {
             self.ble = Some(Ble::start(ctx.clone(), None));
-            self.ble_state = "Bluetooth wird gestartet…".into();
+            self.ble_state = tr("Bluetooth wird gestartet…", "Starting Bluetooth…").into();
         }
         if let Some(b) = &self.ble {
             b.send(cmd);
@@ -264,9 +274,9 @@ impl DetectorApp {
                     self.ble_state = m.clone();
                     self.detectors.real_status = m.clone();
                 }
-                Event::AdapterReady(info) => self.ble_state = format!("Bluetooth bereit ({info})"),
+                Event::AdapterReady(info) => self.ble_state = trf!("Bluetooth bereit ({info})", "Bluetooth ready ({info})"),
                 Event::Scanning(on) => {
-                    self.detectors.real_status = if *on { "Suche läuft…".into() } else { "Suche beendet.".into() };
+                    self.detectors.real_status = if *on { tr("Suche läuft…", "Searching…").into() } else { tr("Suche beendet.", "Search finished.").into() };
                 }
                 Event::Device(f) => {
                     for list in [&mut self.detectors.real_found, &mut self.fw.real_found] {
@@ -291,14 +301,14 @@ impl DetectorApp {
     fn list_header(&mut self, ui: &mut egui::Ui) {
         let landscape = landscape_ctx(ui.ctx());
         if !landscape {
-            ui.label(crate::theme::title(format!("Projektname: {}", self.project), title_size(ui, 30.0)).color(STRONG_GREY()));
+            ui.label(crate::theme::title(trf!("Projektname: {}", "Project name: {}", self.project), title_size(ui, 30.0)).color(STRONG_GREY()));
             ui.add_space(if compact(ui) { 8.0 } else { 18.0 });
         }
         let fs = title_size(ui, 24.0);
         ui.horizontal(|ui| {
             if landscape {
                 // smartphone sideways: project name next to the tabs to save height
-                let p = format!("Projekt: {}", self.project);
+                let p = trf!("Projekt: {}", "Project: {}", self.project);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.label(RichText::new(p).size(15.0).family(bold()).color(STRONG_GREY()));
                     ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| self.list_tabs(ui, fs));
@@ -342,7 +352,7 @@ impl DetectorApp {
                 let half = 13.0 + if k == 0 { 0.0 } else { 2.0 * hov };
                 ui.painter().line_segment([pos2(r.center().x - half, y), pos2(r.center().x + half, y)], Stroke::new(3.4_f32, TEXT()));
             }
-            if resp.on_hover_text("Menü").clicked() {
+            if resp.on_hover_text(tr("Menü", "Menu")).clicked() {
                 self.drawer_open = !self.drawer_open;
             }
             // back arrow (also Esc and the mouse's back button)
@@ -350,7 +360,7 @@ impl DetectorApp {
             let (r, resp) = ui.allocate_exact_size(vec2(40.0, 40.0), if can_back { Sense::click() } else { Sense::hover() });
             let col = if !can_back { DISABLED() } else if resp.hovered() { MUTED() } else { TEXT() };
             graphics::chevron(ui.painter(), r.center(), col, true);
-            if can_back && resp.on_hover_text("Zurück").clicked() {
+            if can_back && resp.on_hover_text(tr("Zurück", "Back")).clicked() {
                 self.go_back();
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -424,19 +434,19 @@ impl DetectorApp {
                 ui.add_space(if phone { 6.0 } else { 26.0 });
                 ui.label(title("Detector+", title_size(ui, 32.0)));
                 ui.add_space(2.0);
-                let state = if self.cloud.logged_in() { "Angemeldet · alle Funktionen" } else { "Ohne Anmeldung · Bluetooth®- und Infrarot-Funktionen" };
+                let state = if self.cloud.logged_in() { tr("Angemeldet · alle Funktionen", "Logged in · all features") } else { tr("Ohne Anmeldung · Bluetooth®- und Infrarot-Funktionen", "Not logged in · Bluetooth® and infrared features") };
                 ui.label(RichText::new(state).size(if phone { 14.0 } else { 15.5 }).color(crate::widgets::GREY_TEXT()));
                 ui.add_space(if phone { 10.0 } else { 18.0 });
                 // a newer version of the app is out
                 self.update.banner(ui);
                 let items: [(graphics::Pic, &str, &str); 7] = [
-                    (graphics::Pic::Dome, "Bluetooth®-Melder", "Melder in der Nähe suchen, verbinden und einstellen"),
-                    (graphics::Pic::Remote, "Universal RC Sender", "Infrarot-Melder über den BLE-IR-Adapter"),
-                    (graphics::Pic::Flask, "Demo-Modus", "Ohne Gerät ausprobieren"),
-                    (graphics::Pic::Sun, "Firmware-Update", "Firmware laden, Melder aktualisieren – auch offline"),
-                    (graphics::Pic::Book, "Handbücher", "Technische Handbücher, offline verfügbar"),
-                    (graphics::Pic::Bulb, if self.cloud.logged_in() { "Konto" } else { "Anmelden" }, "Projekte, Vorlagen & Einstellungen in der Cloud (Konto nötig)"),
-                    (graphics::Pic::Info, "Info & Kundendienst", "Version, Hilfe und Kontakt"),
+                    (graphics::Pic::Dome, tr("Bluetooth®-Melder", "Bluetooth® detectors"), tr("Melder in der Nähe suchen, verbinden und einstellen", "Find, connect and set up nearby detectors")),
+                    (graphics::Pic::Remote, tr("Universal RC Sender", "Universal RC transmitter"), tr("Infrarot-Melder über den BLE-IR-Adapter", "Infrared detectors via the BLE-IR adapter")),
+                    (graphics::Pic::Flask, tr("Demo-Modus", "Demo mode"), tr("Ohne Gerät ausprobieren", "Try it without a device")),
+                    (graphics::Pic::Sun, tr("Firmware-Update", "Firmware update"), tr("Firmware laden, Melder aktualisieren – auch offline", "Download firmware, update detectors – also offline")),
+                    (graphics::Pic::Book, tr("Handbücher", "Manuals"), tr("Technische Handbücher, offline verfügbar", "Technical manuals, available offline")),
+                    (graphics::Pic::Bulb, if self.cloud.logged_in() { tr("Konto", "Account") } else { tr("Anmelden", "Log in") }, tr("Projekte, Vorlagen & Einstellungen in der Cloud (Konto nötig)", "Projects, templates & settings in the cloud (account required)")),
+                    (graphics::Pic::Info, tr("Info & Kundendienst", "Info & customer service"), tr("Version, Hilfe und Kontakt", "Version, help and contact")),
                 ];
                 for (k, (pic, t, sub)) in items.into_iter().enumerate() {
                     if start_card(ui, k, pic, t, sub, since) {
@@ -487,6 +497,7 @@ impl DetectorApp {
         let mut view: Option<View> = None;
         let mut turn = false;
         let mut look: Option<Darstellung> = None;
+        let mut lang: Option<Sprache> = None;
         egui::Area::new(egui::Id::new("drawer")).order(egui::Order::Foreground).fixed_pos(rect.min).show(ctx, |ui| {
             ui.painter().rect_filled(rect.translate(vec2(3.0, 0.0)), 0.0, Color32::from_black_alpha((30.0 * ease) as u8));
             ui.painter().rect_filled(rect, 0.0, BG());
@@ -500,17 +511,17 @@ impl DetectorApp {
                         graphics::app_mark(ui.painter(), r);
                         ui.label(title("Detector+", 22.0));
                     });
-                    ui.label(RichText::new(format!("Projekt: {}", self.project)).size(14.0).color(crate::widgets::GREY_TEXT()));
+                    ui.label(RichText::new(trf!("Projekt: {}", "Project: {}", self.project)).size(14.0).color(crate::widgets::GREY_TEXT()));
                     ui.add_space(10.0);
                     let entries: [(graphics::Pic, &str, Page); 8] = [
-                        (graphics::Pic::Home, "Startseite", Page::Start),
-                        (graphics::Pic::Dome, "Bluetooth®-Melder", Page::Bluetooth),
-                        (graphics::Pic::Remote, "Infrarot-Melder", Page::Ir),
-                        (graphics::Pic::DocT, "Projekte & Vorlagen", Page::Projects),
-                        (graphics::Pic::Sun, "Firmware-Update", Page::Firmware),
+                        (graphics::Pic::Home, tr("Startseite", "Home"), Page::Start),
+                        (graphics::Pic::Dome, tr("Bluetooth®-Melder", "Bluetooth® detectors"), Page::Bluetooth),
+                        (graphics::Pic::Remote, tr("Infrarot-Melder", "Infrared detectors"), Page::Ir),
+                        (graphics::Pic::DocT, tr("Projekte & Vorlagen", "Projects & templates"), Page::Projects),
+                        (graphics::Pic::Sun, tr("Firmware-Update", "Firmware update"), Page::Firmware),
                         (graphics::Pic::Cloud, "Cloud", Page::Cloud),
-                        (graphics::Pic::Book, "Handbücher", Page::Manuals),
-                        (graphics::Pic::Info, "Info & Kundendienst", Page::About),
+                        (graphics::Pic::Book, tr("Handbücher", "Manuals"), Page::Manuals),
+                        (graphics::Pic::Info, tr("Info & Kundendienst", "Info & customer service"), Page::About),
                     ];
                     for (k, (pic, name, page)) in entries.into_iter().enumerate() {
                         if drawer_entry(ui, k, pic, name, self.page == page, ease) {
@@ -519,21 +530,29 @@ impl DetectorApp {
                     }
                     ui.add_space(10.0);
                     ui.separator();
-                    ui.label(RichText::new("Ansicht").size(14.0).color(crate::widgets::GREY_TEXT()));
+                    ui.label(RichText::new(tr("Ansicht", "View")).size(14.0).color(crate::widgets::GREY_TEXT()));
                     for v in [View::Phone, View::PhoneLandscape, View::Tablet, View::TabletPortrait] {
                         if ui.radio(self.view == v, v.label()).clicked() {
                             view = Some(v);
                         }
                     }
-                    if ui.button("Gerät drehen (hochkant ↔ quer)").clicked() {
+                    if ui.button(tr("Gerät drehen (hochkant ↔ quer)", "Rotate device (portrait ↔ landscape)")).clicked() {
                         turn = true;
                     }
                     ui.add_space(10.0);
                     ui.separator();
-                    ui.label(RichText::new("Darstellung").size(14.0).color(crate::widgets::GREY_TEXT()));
+                    ui.label(RichText::new(tr("Darstellung", "Appearance")).size(14.0).color(crate::widgets::GREY_TEXT()));
                     for m in Darstellung::ALL {
                         if ui.radio(mode() == m, m.label()).clicked() {
                             look = Some(m);
+                        }
+                    }
+                    ui.add_space(10.0);
+                    ui.separator();
+                    ui.label(RichText::new("Sprache / Language").size(14.0).color(crate::widgets::GREY_TEXT()));
+                    for s in Sprache::ALL {
+                        if ui.radio(crate::i18n::choice() == s, s.label()).clicked() {
+                            lang = Some(s);
                         }
                     }
                 });
@@ -552,6 +571,9 @@ impl DetectorApp {
             // the menu stays open, so the new look is seen at once
             self.set_look(ctx, m);
         }
+        if let Some(s) = lang {
+            self.set_lang(ctx, s);
+        }
         if turn {
             self.view = self.view.turned();
             let s = screen.size();
@@ -561,11 +583,11 @@ impl DetectorApp {
     }
 
     fn projects(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Projekte & Vorlagen");
+        ui.heading(tr("Projekte & Vorlagen", "Projects & templates"));
         ui.add_space(8.0);
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new("Projekte").size(18.0).strong());
+            ui.label(RichText::new(tr("Projekte", "Projects")).size(18.0).strong());
             for p in self.projects.clone() {
                 ui.horizontal(|ui| {
                     let sel = p == self.project;
@@ -573,13 +595,13 @@ impl DetectorApp {
                         self.project = p.clone();
                     }
                     if sel {
-                        ui.label(RichText::new("aktiv").small().color(AMBER_TEXT()));
+                        ui.label(RichText::new(tr("aktiv", "active")).small().color(AMBER_TEXT()));
                     }
                 });
             }
             ui.horizontal(|ui| {
-                ui.add(egui::TextEdit::singleline(&mut self.new_project).hint_text("Neues Projekt").desired_width(220.0));
-                if ui.button("+ Anlegen").clicked() && !self.new_project.trim().is_empty() {
+                ui.add(egui::TextEdit::singleline(&mut self.new_project).hint_text(tr("Neues Projekt", "New project")).desired_width(220.0));
+                if ui.button(tr("+ Anlegen", "+ Create")).clicked() && !self.new_project.trim().is_empty() {
                     let n = self.new_project.trim().to_string();
                     self.projects.push(n.clone());
                     self.project = n;
@@ -590,9 +612,9 @@ impl DetectorApp {
         ui.add_space(8.0);
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new("Eingestellte Melder").size(18.0).strong());
+            ui.label(RichText::new(tr("Eingestellte Melder", "Configured detectors")).size(18.0).strong());
             if self.detectors.configured.is_empty() {
-                ui.label(RichText::new("Noch keine Melder übertragen.").color(MUTED()));
+                ui.label(RichText::new(tr("Noch keine Melder übertragen.", "No detectors transferred yet.")).color(MUTED()));
             }
             for n in &self.detectors.configured {
                 ui.label(format!("✔ {n}"));
@@ -601,16 +623,16 @@ impl DetectorApp {
         ui.add_space(8.0);
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new("Meine Vorlagen").size(18.0).strong());
+            ui.label(RichText::new(tr("Meine Vorlagen", "My templates")).size(18.0).strong());
             if self.detectors.templates.is_empty() {
-                ui.label(RichText::new("Speichere bei einem Melder unter „Info“ eine Vorlage, um Einstellungen auf andere Melder derselben Technik zu übertragen.").color(MUTED()));
+                ui.label(RichText::new(tr("Speichere bei einem Melder unter „Info“ eine Vorlage, um Einstellungen auf andere Melder derselben Technik zu übertragen.", "Save a template under \"Info\" on a detector to transfer settings to other detectors of the same technology.")).color(MUTED()));
             }
             let mut del = None;
             for (k, (n, kind, _)) in self.detectors.templates.iter().enumerate() {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(n).strong());
                     ui.label(RichText::new(kind.label()).color(kind.color()));
-                    if ui.small_button("Löschen").clicked() {
+                    if ui.small_button(tr("Löschen", "Delete")).clicked() {
                         del = Some(k);
                     }
                 });
@@ -636,25 +658,25 @@ impl DetectorApp {
         ui.horizontal(|ui| {
             let (r, resp) = ui.allocate_exact_size(vec2(36.0, 40.0), Sense::click());
             graphics::chevron(ui.painter(), r.center(), if resp.hovered() { MUTED() } else { TEXT() }, true);
-            if resp.on_hover_text("Zurück").clicked() {
+            if resp.on_hover_text(tr("Zurück", "Back")).clicked() {
                 self.support_phone = false;
             }
         });
         ui.add_space(8.0);
-        ui.label(title("Kontaktieren Sie uns", title_size(ui, 30.0)));
+        ui.label(title(tr("Kontaktieren Sie uns", "Contact us"), title_size(ui, 30.0)));
         ui.add_space(6.0);
-        ui.label(RichText::new("Der Kundendienst ist während der Geschäftszeiten erreichbar.").size(17.0));
+        ui.label(RichText::new(tr("Der Kundendienst ist während der Geschäftszeiten erreichbar.", "Customer service can be reached during business hours.")).size(17.0));
         ui.add_space(14.0);
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new(country).size(15.0).color(crate::widgets::GREY_TEXT()));
+            ui.label(RichText::new(crate::help::country_name(country)).size(15.0).color(crate::widgets::GREY_TEXT()));
             ui.label(RichText::new(phone).size(24.0).family(bold()));
             ui.add_space(8.0);
             ui.horizontal_wrapped(|ui| {
-                if crate::widgets::grey_button(ui, "Anrufen") {
+                if crate::widgets::grey_button(ui, tr("Anrufen", "Call")) {
                     crate::cloud::open_url(&crate::help::tel_link(phone));
                 }
-                if crate::widgets::grey_button(ui, "Nummer kopieren") {
+                if crate::widgets::grey_button(ui, tr("Nummer kopieren", "Copy number")) {
                     crate::clip::copy(ui.ctx(), phone.to_string());
                 }
             });
@@ -667,20 +689,20 @@ impl DetectorApp {
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.label(RichText::new(format!("Detector+ {}", env!("CARGO_PKG_VERSION"))).size(18.0).family(bold()));
-            ui.label("Bluetooth®-Melder (230 V und DALI-2) einstellen, Firmware aktualisieren und Infrarot-Melder über einen BLE-IR-Adapter ansprechen.");
+            ui.label(tr("Bluetooth®-Melder (230 V und DALI-2) einstellen, Firmware aktualisieren und Infrarot-Melder über einen BLE-IR-Adapter ansprechen.", "Set up Bluetooth® detectors (230 V and DALI-2), update firmware and control infrared detectors through a BLE-IR adapter."));
             ui.add_space(6.0);
-            ui.label(RichText::new("Bluetooth®-Melder: echte Verbindung, Demo-Melder zum Ausprobieren.").color(MUTED()));
-            ui.label(RichText::new("Infrarot: echte Verbindung zum BLE-IR-Adapter, 41-400/41-700 und alle Universal-RC-Melder.").color(MUTED()));
-            ui.label(RichText::new("Unabhängiges Projekt, nicht vom Hersteller der Melder.").color(MUTED()));
+            ui.label(RichText::new(tr("Bluetooth®-Melder: echte Verbindung, Demo-Melder zum Ausprobieren.", "Bluetooth® detectors: real connection, demo detectors to try out.")).color(MUTED()));
+            ui.label(RichText::new(tr("Infrarot: echte Verbindung zum BLE-IR-Adapter, 41-400/41-700 und alle Universal-RC-Melder.", "Infrared: real connection to the BLE-IR adapter, 41-400/41-700 and all Universal RC detectors.")).color(MUTED()));
+            ui.label(RichText::new(tr("Unabhängiges Projekt, nicht vom Hersteller der Melder.", "Independent project, not from the detector manufacturer.")).color(MUTED()));
         });
         // updating the app itself
         ui.add_space(18.0);
-        ui.label(title("App-Update", title_size(ui, 26.0)));
+        ui.label(title(tr("App-Update", "App update"), title_size(ui, 26.0)));
         ui.add_space(4.0);
         self.update.card(ui);
         // light / dark look (also in the side menu)
         ui.add_space(18.0);
-        ui.label(title("Darstellung", title_size(ui, 26.0)));
+        ui.label(title(tr("Darstellung", "Appearance"), title_size(ui, 26.0)));
         ui.add_space(4.0);
         let mut look = None;
         card_frame().show(ui, |ui| {
@@ -693,40 +715,60 @@ impl DetectorApp {
                     ui.add_space(12.0);
                 }
             });
-            ui.label(RichText::new("„System“ folgt der Einstellung des Geräts (hell oder dunkel).").color(MUTED()));
+            ui.label(RichText::new(tr("„System“ folgt der Einstellung des Geräts (hell oder dunkel).", "“System” follows the device setting (light or dark).")).color(MUTED()));
         });
         if let Some(m) = look {
             self.set_look(ui.ctx(), m);
         }
+        // language (also in the side menu)
+        ui.add_space(18.0);
+        ui.label(title("Sprache / Language", title_size(ui, 26.0)));
+        ui.add_space(4.0);
+        let mut lang = None;
+        card_frame().show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                for s in Sprache::ALL {
+                    if ui.radio(crate::i18n::choice() == s, s.label()).clicked() {
+                        lang = Some(s);
+                    }
+                    ui.add_space(12.0);
+                }
+            });
+            ui.label(RichText::new(tr("„System“ folgt der Sprache des Geräts (Deutsch, sonst Englisch).", "“System” follows the device language (German, otherwise English).")).color(MUTED()));
+        });
+        if let Some(s) = lang {
+            self.set_lang(ui.ctx(), s);
+        }
         // customer service (MenuInfoCustomerServiceViewModel): contact,
         // e-mail and website of the detectors' manufacturer per country
         ui.add_space(18.0);
-        ui.label(title("Kundendienst", title_size(ui, 26.0)));
+        ui.label(title(tr("Kundendienst", "Customer service"), title_size(ui, 26.0)));
         ui.add_space(4.0);
-        ui.label(RichText::new("Fragen zu den Meldern selbst beantwortet der Kundendienst des Herstellers. Wähle dein Land:").size(16.0));
+        ui.label(RichText::new(tr("Fragen zu den Meldern selbst beantwortet der Kundendienst des Herstellers. Wähle dein Land:", "Questions about the detectors themselves are answered by the manufacturer's customer service. Choose your country:")).size(16.0));
         ui.add_space(6.0);
         let support = crate::help::SUPPORT;
         let k = self.support_country.min(support.len() - 1);
         let w = ui.available_width().min(380.0);
         egui::ComboBox::from_id_salt("support_country")
             .width(w)
-            .selected_text(RichText::new(support[k].0).size(16.0))
+            .selected_text(RichText::new(crate::help::country_name(support[k].0)).size(16.0))
             .show_ui(ui, |ui| {
                 for (j, (c, _, _)) in support.iter().enumerate() {
-                    ui.selectable_value(&mut self.support_country, j, *c);
+                    ui.selectable_value(&mut self.support_country, j, crate::help::country_name(c));
                 }
             });
         ui.add_space(10.0);
         let (_, mail, phone) = support[self.support_country.min(support.len() - 1)];
-        if crate::widgets::nav_card(ui, graphics::Icon::Phone, "Kontaktieren Sie uns", &[phone.to_string()]) {
+        if crate::widgets::nav_card(ui, graphics::Icon::Phone, tr("Kontaktieren Sie uns", "Contact us"), &[phone.to_string()]) {
             self.support_phone = true;
         }
         ui.add_space(10.0);
-        if crate::widgets::nav_card(ui, graphics::Icon::Mail, "E-Mail senden", &[mail.to_string()]) {
-            crate::cloud::open_url(&crate::help::mail_link(mail, "Frage zu einem Melder"));
+        if crate::widgets::nav_card(ui, graphics::Icon::Mail, tr("E-Mail senden", "Send e-mail"), &[mail.to_string()]) {
+            crate::cloud::open_url(&crate::help::mail_link(mail, tr("Frage zu einem Melder", "Question about a detector")));
         }
         ui.add_space(10.0);
-        if crate::widgets::nav_card(ui, graphics::Icon::Globe, "Website besuchen", &["www.niko.eu".to_string()]) {
+        if crate::widgets::nav_card(ui, graphics::Icon::Globe, tr("Website besuchen", "Visit website"), &["www.niko.eu".to_string()]) {
             crate::cloud::open_url(crate::help::SUPPORT_WEBSITE);
         }
         ui.add_space(10.0);
@@ -739,6 +781,15 @@ impl DetectorApp {
             save(m);
         }
         crate::theme::sync(ctx);
+    }
+
+    /// Deutsch / English / System chosen: switch at once and remember it.
+    fn set_lang(&mut self, ctx: &egui::Context, s: Sprache) {
+        crate::i18n::set_choice(s);
+        if self.save_lang {
+            crate::i18n::save(s);
+        }
+        ctx.request_repaint();
     }
 
     fn handle_screenshot(&mut self, ctx: &egui::Context) {

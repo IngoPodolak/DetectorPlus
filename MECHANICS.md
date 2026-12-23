@@ -112,7 +112,10 @@ Source: `ApiService` / portal routes in NikoMobileApp.
 
 ## BLE-IR adapter ("Universal RC" gateway) — real connection
 Sources: Niko.URC `Gateway`, `GatewayManager`1::.ctor`, `GatewayCenterManager`; Niko.ServiceModule `URCCommunicationService`, `IrDetectorTypeServodan`, `ProductCreationService::CreateInstance`, `IrSensorSettings::GetDefaultSettings`; Niko `BleIRCommandsService`.
-- Scan filter: service `0000AD00-0200-11E4-984A-0002A5D5C51B`. Connect timeout 13000 ms. Last adapter remembered by address (`LastConnectedDongle`) and reconnected automatically when seen.
+- Scan filter: service `0000AD00-0200-11E4-984A-0002A5D5C51B`. Rebuild (asked for by the person): the
+  search list shows only that service, the adapter used last time, or an address `10:B9:F7…` that does
+  not advertise as a Bluetooth detector (those belong on the Bluetooth page); everything else only with
+  "Unbekannte Geräte zeigen". Connect timeout 13000 ms. Last adapter remembered by address (`LastConnectedDongle`) and reconnected automatically when seen.
 - Characteristics `0000ADxx-0200-11E4-984A-0002A5D5C51B`: 01 ControlPoint, 02 Rc3Transmit, 03 Rc3Config, 04 PowerLevel, 05 DeviceName, 06 DaliTransmit (IR send), 07 DaliConfig, 09 AmbientValue (notify, u16 BE). Required: 01, 02, 03 + battery 2A19. Device info 180A (2A29, 2A24, 2A25, 2A26, 2A27, 2A28) read as text.
 - Firmware: software revision `URC_…_<build>`; build < 231 needs an update (original runs DFU; the desktop only warns).
 - No framing, CRC, PIN or keep-alive. Each write has a 4000 ms timeout.
@@ -319,6 +322,25 @@ One telegram sequence at a time; further ones wait in a queue (original: one-slo
   standard controls use a deeper amber (#7A5C10) so the light text stays readable.
 - Start option `--theme hell|dunkel|system` (or environment variable `DETECTOR_THEME`) for this run only,
   not saved. Screenshot runs (`--screenshot`) are light unless asked and never save the choice.
+
+## Sprache / Language (Deutsch, English, System) (rebuild choice, asked for by the person)
+- The person asked for German and English. Every text is written as a German/English pair where it is
+  shown (`i18n::tr(de, en)`, `trf!(de, en, …)` in `i18n.rs`), so both stay side by side; switching
+  works at once, no restart.
+- Chosen in the side menu ("Sprache / Language", under "Darstellung") and on Info; options Deutsch,
+  English, System. Saved in `sprache.txt` (`de|en|system`). First start: "System" = German when the
+  device language starts with "de", otherwise English (desktop: `sys-locale`; Android: the shell passes
+  `Locale.getDefault().toLanguageTag()` via `nativeLanguage`).
+- Start option `--lang de|en|system` (or `DETECTOR_LANG`) for this run only, not saved. Screenshot runs
+  are German unless asked. Tests run in German.
+- Not translated: product and brand names, article numbers, protocol names, file names, values stored
+  in files.
+
+## Bluetooth detectors: Info → Kommunikation
+- Demo detectors: "Kommunikation (simuliert)" with a note that a simulated detector answers.
+- Real detectors (asked for by the person): "Kommunikation (Bluetooth)", "Verbunden mit <MAC> · Signal
+  <RSSI> dBm" and the telegrams really sent; the list is cleared when a real detector connects, so no
+  demo lines remain.
 
 ## Packet size (MTU) and screen during transfers
 - NikoBleDevice.ConnectToService asks for `RequestMtuAsync(DefaultMTU)`, DefaultMTU = 300 (static

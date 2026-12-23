@@ -2,6 +2,7 @@
 // their settings models and how each setting becomes an adapter telegram.
 // Behaviour and tables are described in MECHANICS.md ("Universal RC").
 
+use crate::i18n::tr;
 use crate::protocol::{self as pr, Step};
 use uuid::Uuid;
 
@@ -84,10 +85,10 @@ impl Group {
     pub const ALL: [Group; 4] = [Group::Ceiling, Group::Wall, Group::WallSwitch, Group::Outdoor];
     pub fn label(self) -> &'static str {
         match self {
-            Group::Ceiling => "Deckenmelder",
-            Group::WallSwitch => "Wandschalter-Melder",
-            Group::Wall => "Wandmelder",
-            Group::Outdoor => "Außenmelder",
+            Group::Ceiling => tr("Deckenmelder", "Ceiling detectors"),
+            Group::WallSwitch => tr("Wandschalter-Melder", "Wall switch detectors"),
+            Group::Wall => tr("Wandmelder", "Wall detectors"),
+            Group::Outdoor => tr("Außenmelder", "Outdoor detectors"),
         }
     }
 }
@@ -179,31 +180,31 @@ impl Cmd {
     /// Button text in the "Bedienung" page.
     pub fn label(self) -> String {
         match self {
-            Cmd::Off => "6 h aus".into(),
-            Cmd::On => "6 h ein".into(),
-            Cmd::Auto => "Automatik".into(),
-            Cmd::VacationalMode => "Ferienmodus".into(),
-            Cmd::Test => "Testmodus".into(),
-            Cmd::TestOn => "Test ein".into(),
-            Cmd::TestOff => "Test aus".into(),
-            Cmd::TestExchange => "Test ein/aus".into(),
-            Cmd::PushShort => "Taster kurz".into(),
-            Cmd::PushLong => "Taster lang".into(),
-            Cmd::LightOnOffCh1 => "Ein/Aus Kanal 1".into(),
-            Cmd::LightOnOffCh2 => "Ein/Aus Kanal 2".into(),
-            Cmd::IndicationOnOff => "LED ein/aus".into(),
-            Cmd::Unlock => "Entsperren".into(),
-            Cmd::Lock => "Sperren".into(),
+            Cmd::Off => tr("6 h aus", "6 h off").into(),
+            Cmd::On => tr("6 h ein", "6 h on").into(),
+            Cmd::Auto => tr("Automatik", "Automatic").into(),
+            Cmd::VacationalMode => tr("Ferienmodus", "Vacation mode").into(),
+            Cmd::Test => tr("Testmodus", "Test mode").into(),
+            Cmd::TestOn => tr("Test ein", "Test on").into(),
+            Cmd::TestOff => tr("Test aus", "Test off").into(),
+            Cmd::TestExchange => tr("Test ein/aus", "Test on/off").into(),
+            Cmd::PushShort => tr("Taster kurz", "Short press").into(),
+            Cmd::PushLong => tr("Taster lang", "Long press").into(),
+            Cmd::LightOnOffCh1 => tr("Ein/Aus Kanal 1", "On/Off channel 1").into(),
+            Cmd::LightOnOffCh2 => tr("Ein/Aus Kanal 2", "On/Off channel 2").into(),
+            Cmd::IndicationOnOff => tr("LED ein/aus", "LED on/off").into(),
+            Cmd::Unlock => tr("Entsperren", "Unlock").into(),
+            Cmd::Lock => tr("Sperren", "Lock").into(),
             Cmd::ModeAuto => "Auto".into(),
             Cmd::ModeSemiAuto => "Semi-Auto".into(),
-            Cmd::LightOnOffAll | Cmd::LightOnOff => "Ein/Aus".into(),
-            Cmd::DimMinusAll | Cmd::DimMinus => "Dimmen −".into(),
-            Cmd::DimPlusAll | Cmd::DimPlus => "Dimmen +".into(),
-            Cmd::FactoryReset => "Werkseinstellungen".into(),
-            Cmd::BurnInOn => "Einbrennen ein".into(),
-            Cmd::BurnInOff => "Einbrennen aus".into(),
-            Cmd::RecallScene(n) => format!("Szene {n}"),
-            Cmd::SaveScene(n) => format!("Szene {n} speichern"),
+            Cmd::LightOnOffAll | Cmd::LightOnOff => tr("Ein/Aus", "On/Off").into(),
+            Cmd::DimMinusAll | Cmd::DimMinus => tr("Dimmen −", "Dim −").into(),
+            Cmd::DimPlusAll | Cmd::DimPlus => tr("Dimmen +", "Dim +").into(),
+            Cmd::FactoryReset => tr("Werkseinstellungen", "Factory settings").into(),
+            Cmd::BurnInOn => tr("Einbrennen ein", "Burn-in on").into(),
+            Cmd::BurnInOff => tr("Einbrennen aus", "Burn-in off").into(),
+            Cmd::RecallScene(n) => trf!("Szene {n}", "Scene {n}"),
+            Cmd::SaveScene(n) => trf!("Szene {n} speichern", "Save scene {n}"),
             c => format!("{c:?}"),
         }
     }
@@ -222,8 +223,8 @@ impl Lux {
         match self {
             Lux::Min => "Min.".into(),
             Lux::Lx(l) => format!("{l} lx"),
-            Lux::Endless => "∞ (ohne Lichtmessung)".into(),
-            Lux::Learn => "Einlernen".into(),
+            Lux::Endless => tr("∞ (ohne Lichtmessung)", "∞ (no light measurement)").into(),
+            Lux::Learn => tr("Einlernen", "Learn").into(),
         }
     }
     pub fn key(self) -> i32 {
@@ -258,13 +259,13 @@ pub enum Time {
 impl Time {
     pub fn label(self) -> String {
         match self {
-            Time::Impulse => "Impuls".into(),
-            Time::Imp20s => "Impuls 20 s".into(),
-            Time::Imp60s => "Impuls 60 s".into(),
+            Time::Impulse => tr("Impuls", "Pulse").into(),
+            Time::Imp20s => tr("Impuls 20 s", "Pulse 20 s").into(),
+            Time::Imp60s => tr("Impuls 60 s", "Pulse 60 s").into(),
             Time::Sec(s) => format!("{s} s"),
             Time::Min(m) => format!("{m} min"),
-            Time::Off => "Aus".into(),
-            Time::On => "Dauernd ein".into(),
+            Time::Off => tr("Aus", "Off").into(),
+            Time::On => tr("Dauernd ein", "Always on").into(),
         }
     }
     pub fn key(self) -> i32 {
@@ -312,10 +313,10 @@ impl Sens {
             Sens::D6 => "60 % (6 m)",
             Sens::D8 => "80 % (8 m)",
             Sens::Max => "Max.",
-            Sens::Off => "Aus",
+            Sens::Off => tr("Aus", "Off"),
             Sens::S1 => "Min.",
-            Sens::S2 => "Niedrig",
-            Sens::S3 => "Hoch",
+            Sens::S2 => tr("Niedrig", "Low"),
+            Sens::S3 => tr("Hoch", "High"),
             Sens::S4 => "Max.",
         }
         .into()
@@ -357,20 +358,20 @@ impl Tech {
     }
     pub fn title(self) -> &'static str {
         match self {
-            Tech::Pir => "Robust (PIR)",
-            Tech::PirOnHfPirOff => "Normal (PIR, HF / PIR)",
-            Tech::HfAndPir => "Sehr robust (HF + PIR)",
-            Tech::HfOrPir => "Höchste Empfindlichkeit (HF / PIR)",
-            Tech::Hf => "Empfindlich (HF)",
+            Tech::Pir => tr("Robust (PIR)", "Robust (PIR)"),
+            Tech::PirOnHfPirOff => tr("Normal (PIR, HF / PIR)", "Normal (PIR, HF / PIR)"),
+            Tech::HfAndPir => tr("Sehr robust (HF + PIR)", "Very robust (HF + PIR)"),
+            Tech::HfOrPir => tr("Höchste Empfindlichkeit (HF / PIR)", "Highest sensitivity (HF / PIR)"),
+            Tech::Hf => tr("Empfindlich (HF)", "Sensitive (HF)"),
         }
     }
     pub fn text(self) -> &'static str {
         match self {
-            Tech::Pir => "Ein bei PIR, aus ohne PIR",
-            Tech::PirOnHfPirOff => "Ein bei PIR, aus ohne HF und PIR",
-            Tech::HfAndPir => "Ein bei HF und PIR, aus ohne HF oder PIR",
-            Tech::HfOrPir => "Ein bei HF oder PIR",
-            Tech::Hf => "Ein bei HF, aus ohne HF",
+            Tech::Pir => tr("Ein bei PIR, aus ohne PIR", "On with PIR, off without PIR"),
+            Tech::PirOnHfPirOff => tr("Ein bei PIR, aus ohne HF und PIR", "On with PIR, off without HF and PIR"),
+            Tech::HfAndPir => tr("Ein bei HF und PIR, aus ohne HF oder PIR", "On with HF and PIR, off without HF or PIR"),
+            Tech::HfOrPir => tr("Ein bei HF oder PIR", "On with HF or PIR"),
+            Tech::Hf => tr("Ein bei HF, aus ohne HF", "On with HF, off without HF"),
         }
     }
     pub fn color(self) -> egui::Color32 {
@@ -397,18 +398,18 @@ pub enum Mode {
 impl Mode {
     pub fn label(self) -> &'static str {
         match self {
-            Mode::Room => "Raum",
-            Mode::Corridor => "Korridor",
+            Mode::Room => tr("Raum", "Room"),
+            Mode::Corridor => tr("Korridor", "Corridor"),
             Mode::Auto => "Auto",
             Mode::SemiAuto => "Semi-Auto",
         }
     }
     pub fn text(self) -> &'static str {
         match self {
-            Mode::Auto => "Automatisch ein/aus, Taster ein/aus",
-            Mode::SemiAuto => "Manuell ein, Taster ein/aus",
-            Mode::Corridor => "Automatisch ein/aus, Taster nur ein",
-            Mode::Room => "Raumsteuerung",
+            Mode::Auto => tr("Automatisch ein/aus, Taster ein/aus", "Automatic on/off, push button on/off"),
+            Mode::SemiAuto => tr("Manuell ein, Taster ein/aus", "Manual on, push button on/off"),
+            Mode::Corridor => tr("Automatisch ein/aus, Taster nur ein", "Automatic on/off, push button on only"),
+            Mode::Room => tr("Raumsteuerung", "Room control"),
         }
     }
     fn key(self) -> i64 {
@@ -434,8 +435,8 @@ pub enum Relay {
 impl Relay {
     pub fn label(self) -> &'static str {
         match self {
-            Relay::Light => "Licht Zone 4",
-            Relay::Hvac => "HLK",
+            Relay::Light => tr("Licht Zone 4", "Light zone 4"),
+            Relay::Hvac => tr("HLK", "HVAC"),
             Relay::CutOff => "Cut-Off",
         }
     }
@@ -449,6 +450,23 @@ pub struct Product {
     pub name: &'static str,
     pub group: Group,
     pub color: u32,
+}
+
+impl Product {
+    /// `name` for display: the German descriptive words are translated in English
+    /// mode ("360° Präsenz Master 30 m" → "360° Presence Master 30 m").
+    pub fn display_name(&self) -> String {
+        if !crate::i18n::en() {
+            return self.name.to_string();
+        }
+        self.name
+            .replace("Präsenz", "Presence")
+            .replace("verdeckt", "concealed")
+            .replace("Wandmelder", "Wall detector")
+            .replace("Außenmelder", "Outdoor detector")
+            .replace("Korridor", "Corridor")
+            .replace("Mini-Wand", "Mini Wall")
+    }
 }
 
 /// All detectors of the Universal RC catalogue (Type id, article numbers,
@@ -1305,10 +1323,10 @@ impl Situation {
     pub const ALL: [Situation; 4] = [Situation::Outdoor, Situation::Garage, Situation::Staircase, Situation::Office];
     pub fn label(self) -> &'static str {
         match self {
-            Situation::Outdoor => "Außen",
-            Situation::Garage => "Garage",
-            Situation::Staircase => "Treppenhaus",
-            Situation::Office => "Büro",
+            Situation::Outdoor => tr("Außen", "Outdoor"),
+            Situation::Garage => tr("Garage", "Garage"),
+            Situation::Staircase => tr("Treppenhaus", "Staircase"),
+            Situation::Office => tr("Büro", "Office"),
         }
     }
 }
@@ -1317,10 +1335,10 @@ impl Lamp {
     pub const ALL: [Lamp; 4] = [Lamp::Fluorescent, Lamp::Bulb, Lamp::Led, Lamp::Impulse];
     pub fn label(self) -> &'static str {
         match self {
-            Lamp::Fluorescent => "Leuchtstofflampe",
-            Lamp::Bulb => "Glühlampe / Halogen",
+            Lamp::Fluorescent => tr("Leuchtstofflampe", "Fluorescent lamp"),
+            Lamp::Bulb => tr("Glühlampe / Halogen", "Incandescent / halogen"),
             Lamp::Led => "LED",
-            Lamp::Impulse => "Impuls (Treppenlicht-Automat)",
+            Lamp::Impulse => tr("Impuls (Treppenlicht-Automat)", "Pulse (staircase timer)"),
         }
     }
 }
@@ -1371,46 +1389,103 @@ pub struct StatusEntry {
     pub legend: &'static str,
 }
 
-const TIME_LEGEND: &str = "Grüne LED: 1× 5 min · 2× 10 min · 3× 15 min · 4× 30 min · 5× 45 min · 6× 60 min · 7× dauernd";
+fn time_legend() -> &'static str {
+    tr("Grüne LED: 1× 5 min · 2× 10 min · 3× 15 min · 4× 30 min · 5× 45 min · 6× 60 min · 7× dauernd", "Green LED: 1× 5 min · 2× 10 min · 3× 15 min · 4× 30 min · 5× 45 min · 6× 60 min · 7× always")
+}
 
 pub fn status_entries(family: Family) -> Vec<StatusEntry> {
     let e = |label, cmd, zone, legend| StatusEntry { label, cmd, zone, legend };
-    let zone_l = "Die Leuchten dieser Zone schalten 5 s ein.";
-    let semi_l = "Grün = Semi-Auto · Rot = Auto";
+    let zone_l = tr("Die Leuchten dieser Zone schalten 5 s ein.", "The luminaires of this zone switch on for 5 s.");
+    let semi_l = tr("Grün = Semi-Auto · Rot = Auto", "Green = Semi-Auto · Red = Auto");
     let mut v = Vec::new();
     match family {
         Family::DaliComfort | Family::DaliBasic => {
             let comfort = family == Family::DaliComfort;
-            v.push(e("Zeit 1 (Licht-Timer)", Cmd::StatusTime(1), 0, TIME_LEGEND));
+            v.push(e(tr("Zeit 1 (Licht-Timer)", "Time 1 (light timer)"), Cmd::StatusTime(1), 0, time_legend()));
             if comfort {
-                v.push(e("Zeit 2 (HLK-Timer)", Cmd::StatusTime(2), 0, TIME_LEGEND));
-                v.push(e("Zeit 3 (Cut-Off-Timer)", Cmd::StatusTime(3), 0, TIME_LEGEND));
+                v.push(e(tr("Zeit 2 (HLK-Timer)", "Time 2 (HVAC timer)"), Cmd::StatusTime(2), 0, time_legend()));
+                v.push(e(tr("Zeit 3 (Cut-Off-Timer)", "Time 3 (cut-off timer)"), Cmd::StatusTime(3), 0, time_legend()));
             }
-            v.push(e("Zeit 4 (Standby Licht)", Cmd::StatusTime(4), 0, "Grüne LED: 1× 5 min · 2× 10 min · 3× 15 min · 4× 30 min · 5× 45 min · 6× 60 min · 7× dauernd · 8× aus"));
-            v.push(e("Einbrennen", Cmd::StatusBurnIn, 0, "Rote LED = inaktiv · grüne LED 1×…10× = gewählte Einbrennzeit"));
-            v.push(e("Luxwert", Cmd::StatusLuxLevel, 0, "Grüne LED: 1× 100 · 2× 200 · 3× 300 · 4× 400 · 5× 600 · 6× 800 · 7× 1000 · 8× 2000 lx · 9× eigener Wert · 10× 500 · 11× 700 · 12× 900 lx"));
+            v.push(e(
+                tr("Zeit 4 (Standby Licht)", "Time 4 (light standby)"),
+                Cmd::StatusTime(4),
+                0,
+                tr(
+                    "Grüne LED: 1× 5 min · 2× 10 min · 3× 15 min · 4× 30 min · 5× 45 min · 6× 60 min · 7× dauernd · 8× aus",
+                    "Green LED: 1× 5 min · 2× 10 min · 3× 15 min · 4× 30 min · 5× 45 min · 6× 60 min · 7× always · 8× off",
+                ),
+            ));
+            v.push(e(
+                tr("Einbrennen", "Burn-in"),
+                Cmd::StatusBurnIn,
+                0,
+                tr("Rote LED = inaktiv · grüne LED 1×…10× = gewählte Einbrennzeit", "Red LED = inactive · green LED 1×…10× = selected burn-in time"),
+            ));
+            v.push(e(
+                tr("Luxwert", "Lux level"),
+                Cmd::StatusLuxLevel,
+                0,
+                tr(
+                    "Grüne LED: 1× 100 · 2× 200 · 3× 300 · 4× 400 · 5× 600 · 6× 800 · 7× 1000 · 8× 2000 lx · 9× eigener Wert · 10× 500 · 11× 700 · 12× 900 lx",
+                    "Green LED: 1× 100 · 2× 200 · 3× 300 · 4× 400 · 5× 600 · 6× 800 · 7× 1000 · 8× 2000 lx · 9× custom value · 10× 500 · 11× 700 · 12× 900 lx",
+                ),
+            ));
             if comfort {
-                v.push(e("Modus", Cmd::StatusMode, 0, "Rot: 1× Raum, 2× Korridor · Grün (Relais): 1× HLK, 2× Licht, 3× Cut-Off"));
+                v.push(e(
+                    tr("Modus", "Mode"),
+                    Cmd::StatusMode,
+                    0,
+                    tr(
+                        "Rot: 1× Raum, 2× Korridor · Grün (Relais): 1× HLK, 2× Licht, 3× Cut-Off",
+                        "Red: 1× room, 2× corridor · Green (relay): 1× HVAC, 2× light, 3× cut-off",
+                    ),
+                ));
             }
-            v.push(e("Minimum oder Aus", Cmd::StatusMinOrOff, 0, "Grün = Aus · Rot = Minimum"));
+            v.push(e(tr("Minimum oder Aus", "Minimum or off"), Cmd::StatusMinOrOff, 0, tr("Grün = Aus · Rot = Minimum", "Green = off · Red = minimum")));
             if comfort {
-                v.push(e("2/3 Tageslichtzonen", Cmd::Status23Zones, 0, "Grün 2× = Zonen 1+2 · 3× = Zonen 1+2+3"));
+                v.push(e(
+                    tr("2/3 Tageslichtzonen", "2/3 daylight zones"),
+                    Cmd::Status23Zones,
+                    0,
+                    tr("Grün 2× = Zonen 1+2 · 3× = Zonen 1+2+3", "Green 2× = zones 1+2 · 3× = zones 1+2+3"),
+                ));
             }
             for z in 1..=if comfort { 4 } else { 3 } {
-                v.push(e(["Zone 1", "Zone 2", "Zone 3", "Zone 4"][z as usize - 1], Cmd::StatusZone, z, zone_l));
+                v.push(e(
+                    [tr("Zone 1", "Zone 1"), tr("Zone 2", "Zone 2"), tr("Zone 3", "Zone 3"), tr("Zone 4", "Zone 4")][z as usize - 1],
+                    Cmd::StatusZone,
+                    z,
+                    zone_l,
+                ));
             }
-            v.push(e("Auto/Semi-Auto Tageslichtzonen", Cmd::StatusAutoSemi, 1, semi_l));
+            v.push(e(tr("Auto/Semi-Auto Tageslichtzonen", "Auto/Semi-Auto daylight zones"), Cmd::StatusAutoSemi, 1, semi_l));
             if comfort {
-                v.push(e("Auto/Semi-Auto Zone 3", Cmd::StatusAutoSemi, 3, semi_l));
-                v.push(e("Auto/Semi-Auto Zone 4", Cmd::StatusAutoSemi, 4, semi_l));
-                v.push(e("Kalibration", Cmd::StatusCalibration, 0, "2× grün = erledigt · grün + rot = ausstehend"));
+                v.push(e(tr("Auto/Semi-Auto Zone 3", "Auto/Semi-Auto zone 3"), Cmd::StatusAutoSemi, 3, semi_l));
+                v.push(e(tr("Auto/Semi-Auto Zone 4", "Auto/Semi-Auto zone 4"), Cmd::StatusAutoSemi, 4, semi_l));
+                v.push(e(
+                    tr("Kalibration", "Calibration"),
+                    Cmd::StatusCalibration,
+                    0,
+                    tr("2× grün = erledigt · grün + rot = ausstehend", "2× green = done · green + red = pending"),
+                ));
             }
-            v.push(e("Version", Cmd::StatusVersion, 0, "Blaue LED 1…9× = Version · rot 1× = 10 · rot und blau zusammen = 11"));
+            v.push(e(
+                tr("Version", "Version"),
+                Cmd::StatusVersion,
+                0,
+                tr(
+                    "Blaue LED 1…9× = Version · rot 1× = 10 · rot und blau zusammen = 11",
+                    "Blue LED 1…9× = version · red 1× = 10 · red and blue together = 11",
+                ),
+            ));
         }
         Family::Duo => {
-            let l = "Kanal 1 rot, Kanal 2 blau. Lux: 1× 20 · 2× 50 · 3× 100 · 4× 200 · 5× 300 · 6× 400 · 7× 500 · 8× 700 · 9× 1000 lx · 10× ∞ · 11× eigener Wert. Zeit: 1× Impuls · 2× 2 · 3× 5 · 4× 10 · 5× 15 · 6× 30 · 7× 60 min";
-            v.push(e("Kanal 1", Cmd::StatusCh1, 0, l));
-            v.push(e("Kanal 2", Cmd::StatusCh2, 0, l));
+            let l = tr(
+                "Kanal 1 rot, Kanal 2 blau. Lux: 1× 20 · 2× 50 · 3× 100 · 4× 200 · 5× 300 · 6× 400 · 7× 500 · 8× 700 · 9× 1000 lx · 10× ∞ · 11× eigener Wert. Zeit: 1× Impuls · 2× 2 · 3× 5 · 4× 10 · 5× 15 · 6× 30 · 7× 60 min",
+                "Channel 1 red, channel 2 blue. Lux: 1× 20 · 2× 50 · 3× 100 · 4× 200 · 5× 300 · 6× 400 · 7× 500 · 8× 700 · 9× 1000 lx · 10× ∞ · 11× custom value. Time: 1× pulse · 2× 2 · 3× 5 · 4× 10 · 5× 15 · 6× 30 · 7× 60 min",
+            );
+            v.push(e(tr("Kanal 1", "Channel 1"), Cmd::StatusCh1, 0, l));
+            v.push(e(tr("Kanal 2", "Channel 2"), Cmd::StatusCh2, 0, l));
         }
         _ => {}
     }

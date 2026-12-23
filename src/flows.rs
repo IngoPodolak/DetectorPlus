@@ -3,6 +3,7 @@
 // (Bluetooth session) or the demo detector. Every job takes the current
 // SensorData and returns the updated one. Rules and sources: MECHANICS.md.
 
+use crate::i18n::tr;
 use crate::sensor::*;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -86,7 +87,7 @@ fn ack(r: &[u8], what: &str) -> Result<(), String> {
     match r.first() {
         Some(0) => Ok(()),
         Some(&s) => Err(format!("{what}: {}", dali_status_text(s))),
-        None => Err(format!("{what}: keine Antwort")),
+        None => Err(trf!("{what}: keine Antwort", "{what}: no reply")),
     }
 }
 
@@ -98,7 +99,7 @@ async fn get<P: Port>(p: &mut P, ty: u16, reply: u16) -> Result<Vec<u8>, String>
 pub async fn run<P: Port>(p: &mut P, flow: Flow, mut d: SensorData, progress: &dyn Fn(&str, f32)) -> Result<SensorData, String> {
     match flow {
         Flow::Load => {
-            progress("Melderdaten lesen…", 0.05);
+            progress(tr("Melderdaten lesen…", "Reading detector data…"), 0.05);
             if let Ok(r) = p.request(538, &[], Some(539), 1000, 3).await {
                 d.hw = r;
             }
@@ -110,7 +111,7 @@ pub async fn run<P: Port>(p: &mut P, flow: Flow, mut d: SensorData, progress: &d
                     d.profile = r;
                 }
             }
-            progress("Einstellungen lesen…", 0.25);
+            progress(tr("Einstellungen lesen…", "Reading settings…"), 0.25);
             let uc = get(p, 267, 268).await?;
             if uc.len() >= UC_LEN {
                 d.uc = uc[..UC_LEN].to_vec();
@@ -127,7 +128,7 @@ pub async fn run<P: Port>(p: &mut P, flow: Flow, mut d: SensorData, progress: &d
                 }
             }
             if d.is_dali_master() {
-                progress("DALI-Daten lesen…", 0.45);
+                progress(tr("DALI-Daten lesen…", "Reading DALI data…"), 0.45);
                 if d.zones_mode() {
                     if let Ok(r) = get(p, 1039, 1055).await {
                         d.count_102 = *r.get(2).unwrap_or(&0);
@@ -159,7 +160,7 @@ pub async fn run<P: Port>(p: &mut P, flow: Flow, mut d: SensorData, progress: &d
                             }
                         }
                     }
-                    progress("Tunable White lesen…", 0.7);
+                    progress(tr("Tunable White lesen…", "Reading Tunable White…"), 0.7);
                     if let Ok(r) = p.request(341, &[0], Some(342), 2000, 3).await {
                         d.parse_tw_list(&r);
                     }
@@ -174,10 +175,10 @@ pub async fn run<P: Port>(p: &mut P, flow: Flow, mut d: SensorData, progress: &d
                         d.parse_wl(&r);
                     }
                 }
-                progress("Leuchten abfragen…", 0.8);
+                progress(tr("Leuchten abfragen…", "Querying luminaires…"), 0.8);
                 d = bus_scan(p, d, progress).await;
             }
-            progress("Fertig", 1.0);
+            progress(tr("Fertig", "Done"), 1.0);
             Ok(d)
         }
         Flow::Upload(blocks) => {
@@ -187,7 +188,7 @@ pub async fn run<P: Port>(p: &mut P, flow: Flow, mut d: SensorData, progress: &d
         Flow::Send { ty, payload, reply } => {
             let r = p.request(ty, &payload, reply, 2000, 3).await?;
             if reply.is_some() {
-                ack(&r, &format!("Telegramm {ty}"))?;
+                ack(&r, &trf!("Telegramm {ty}", "Telegram {ty}"))?;
             }
             Ok(d)
         }
@@ -195,7 +196,7 @@ pub async fn run<P: Port>(p: &mut P, flow: Flow, mut d: SensorData, progress: &d
             for (ty, payload, reply) in list {
                 let r = p.request(ty, &payload, reply, 2000, 3).await?;
                 if reply.is_some() {
-                    ack(&r, &format!("Telegramm {ty}"))?;
+                    ack(&r, &trf!("Telegramm {ty}", "Telegram {ty}"))?;
                 }
             }
             Ok(d)
@@ -210,39 +211,39 @@ pub async fn run<P: Port>(p: &mut P, flow: Flow, mut d: SensorData, progress: &d
                         d.set_z16(z, Z_SETPOINT, NO_LUX);
                         d.set_z8(z, Z_TURNON_LVL, 10);
                     }
-                    progress("Tageslichtsteuerung während der Zuweisung aus…", 0.05);
+                    progress(tr("Tageslichtsteuerung während der Zuweisung aus…", "Daylight control off during assignment…"), 0.05);
                     upload(p, &mut d, &[Block::UserConfig]).await?;
                     sleep(5000).await;
                 }
             }
-            progress(if search <= 2 { "Leuchten am DALI-Bus suchen…" } else { "DALI-2-Eingabegeräte suchen…" }, 0.15);
+            progress(if search <= 2 { tr("Leuchten am DALI-Bus suchen…", "Searching for luminaires on the DALI bus…") } else { tr("DALI-2-Eingabegeräte suchen…", "Searching for DALI-2 input devices…") }, 0.15);
             loop {
                 let r = p.request(1024, &[search], Some(1058), 2000, 3).await?;
                 match r.first() {
                     Some(0) | Some(3) => break,
                     Some(11) => sleep(2000).await,
-                    Some(&s) => return Err(format!("Suche nicht gestartet: {}", dali_status_text(s))),
-                    None => return Err("Suche nicht gestartet.".into()),
+                    Some(&s) => return Err(trf!("Suche nicht gestartet: {}", "Search not started: {}", dali_status_text(s))),
+                    None => return Err(tr("Suche nicht gestartet.", "Search not started.").into()),
                 }
             }
             // wait for the end of the search (up to 300 s)
             let start = std::time::Instant::now();
             let found = loop {
                 let el = start.elapsed().as_secs_f32();
-                progress(&format!("Suche läuft… {} s", el as u32), 0.15 + 0.6 * (el / 60.0).min(1.0));
+                progress(&trf!("Suche läuft… {} s", "Searching… {} s", el as u32), 0.15 + 0.6 * (el / 60.0).min(1.0));
                 match p.note(&[1057], 2000).await {
                     Some((_, r)) => match r.first() {
                         Some(3) | Some(5) | Some(6) | Some(7) | Some(8) => break *r.get(1).unwrap_or(&0),
-                        Some(4) => return Err("Die Inbetriebnahme ist fehlgeschlagen. Bitte die Verdrahtung prüfen und erneut versuchen.".into()),
+                        Some(4) => return Err(tr("Die Inbetriebnahme ist fehlgeschlagen. Bitte die Verdrahtung prüfen und erneut versuchen.", "Commissioning failed. Check the wiring and try again.").into()),
                         _ => {}
                     },
-                    None if el > 300.0 => return Err("Zeitüberschreitung bei der Suche.".into()),
+                    None if el > 300.0 => return Err(tr("Zeitüberschreitung bei der Suche.", "Timeout during the search.").into()),
                     None => {}
                 }
             };
             if search <= 2 {
                 d.count_102 = found;
-                progress(&format!("{found} Leuchten gefunden, Geräte abfragen…"), 0.8);
+                progress(&trf!("{found} Leuchten gefunden, Geräte abfragen…", "{found} luminaires found, querying devices…"), 0.8);
                 d = bus_scan(p, d, progress).await;
             } else {
                 if let Ok(r) = p.request(1047, &[], Some(1076), 3000, 3).await {
@@ -263,16 +264,16 @@ pub async fn run<P: Port>(p: &mut P, flow: Flow, mut d: SensorData, progress: &d
                     d.dali_pb = r;
                 }
             }
-            progress("Fertig", 1.0);
+            progress(tr("Fertig", "Done"), 1.0);
             Ok(d)
         }
         Flow::BusScan => Ok(bus_scan(p, d, progress).await),
         Flow::Assign(list) => {
             let n = list.len().max(1);
             for (k, (sa, zone, muz)) in list.into_iter().enumerate() {
-                progress(&format!("Leuchte A{sa} → Zone {zone}"), k as f32 / n as f32);
+                progress(&trf!("Leuchte A{sa} → Zone {zone}", "Luminaire A{sa} → zone {zone}"), k as f32 / n as f32);
                 let r = p.request(1026, &[sa, zone.saturating_sub(1), muz as u8], Some(1060), 2000, 3).await?;
-                ack(&r, &format!("Zuweisung A{sa}"))?;
+                ack(&r, &trf!("Zuweisung A{sa}", "Assignment A{sa}"))?;
                 // wait for ZONE_ASSIGN_OK (10)
                 let mut ok = false;
                 for _ in 0..10 {
@@ -281,12 +282,12 @@ pub async fn run<P: Port>(p: &mut P, flow: Flow, mut d: SensorData, progress: &d
                             ok = true;
                             break;
                         }
-                        Some((_, r)) if r.first() == Some(&9) => return Err(format!("Zuweisung von A{sa} fehlgeschlagen.")),
+                        Some((_, r)) if r.first() == Some(&9) => return Err(trf!("Zuweisung von A{sa} fehlgeschlagen.", "Assignment of A{sa} failed.")),
                         _ => {}
                     }
                 }
                 if !ok {
-                    return Err(format!("Keine Bestätigung für A{sa}."));
+                    return Err(trf!("Keine Bestätigung für A{sa}.", "No confirmation for A{sa}."));
                 }
                 if let Some(dev) = d.devices.iter_mut().find(|x| x.sa == sa) {
                     dev.zone = Some(zone);
@@ -298,12 +299,12 @@ pub async fn run<P: Port>(p: &mut P, flow: Flow, mut d: SensorData, progress: &d
             } else {
                 d.recount_zones();
             }
-            progress("Fertig", 1.0);
+            progress(tr("Fertig", "Done"), 1.0);
             Ok(d)
         }
         Flow::ExtRelay { hvac, sa } => {
             let r = p.request(if hvac { 1028 } else { 1027 }, &[sa], Some(if hvac { 1062 } else { 1061 }), 2000, 3).await?;
-            ack(&r, "Relais")?;
+            ack(&r, tr("Relais", "Relay"))?;
             if hvac {
                 d.hvac_sa = sa;
                 d.zones.ext_hvac = sa;
@@ -316,12 +317,12 @@ pub async fn run<P: Port>(p: &mut P, flow: Flow, mut d: SensorData, progress: &d
         Flow::DaliCommon(c) => {
             let o = d.common;
             let sets: [(bool, u16, Vec<u8>, &str); 6] = [
-                (c.max != o.max, 1041, vec![c.max], "Maximale Lichtstärke"),
-                (c.min != o.min, 1042, vec![c.min], "Minimale Lichtstärke"),
-                (c.power_on != o.power_on, 1043, vec![c.power_on], "Einschaltlichtstärke"),
-                (c.sys_fail != o.sys_fail, 1044, vec![c.sys_fail], "Lichtstärke bei Systemfehler"),
-                (c.fade_time != o.fade_time || c.ext_fade != o.ext_fade, 1045, vec![c.fade_time, c.ext_fade], "Überblendzeit"),
-                (c.fade_rate != o.fade_rate, 1046, vec![c.fade_rate], "Überblendrate"),
+                (c.max != o.max, 1041, vec![c.max], tr("Maximale Lichtstärke", "Maximum light level")),
+                (c.min != o.min, 1042, vec![c.min], tr("Minimale Lichtstärke", "Minimum light level")),
+                (c.power_on != o.power_on, 1043, vec![c.power_on], tr("Einschaltlichtstärke", "Power-on light level")),
+                (c.sys_fail != o.sys_fail, 1044, vec![c.sys_fail], tr("Lichtstärke bei Systemfehler", "Light level on system failure")),
+                (c.fade_time != o.fade_time || c.ext_fade != o.ext_fade, 1045, vec![c.fade_time, c.ext_fade], tr("Überblendzeit", "Fade time")),
+                (c.fade_rate != o.fade_rate, 1046, vec![c.fade_rate], tr("Überblendrate", "Fade rate")),
             ];
             // raising the minimum above the old maximum: write the maximum first
             for (k, (changed, ty, payload, what)) in sets.iter().enumerate() {
@@ -340,14 +341,14 @@ pub async fn run<P: Port>(p: &mut P, flow: Flow, mut d: SensorData, progress: &d
             Ok(d)
         }
         Flow::FactoryReset { name } => {
-            progress("Auf Werkseinstellungen zurücksetzen…", 0.1);
+            progress(tr("Auf Werkseinstellungen zurücksetzen…", "Resetting to factory settings…"), 0.1);
             let r = p.request(261, &[5], Some(262), 2000, 3).await?;
-            ack(&r, "Werkseinstellungen")?;
+            ack(&r, tr("Werkseinstellungen", "Factory settings"))?;
             sleep(1500).await;
             if let Some((short_id, n)) = name {
                 let _ = p.request(563, &crate::niko::name_payload(short_id, &n), Some(564), 2000, 3).await;
             }
-            progress("Melderdaten neu lesen…", 0.5);
+            progress(tr("Melderdaten neu lesen…", "Re-reading detector data…"), 0.5);
             Box::pin(run(p, Flow::Load, d, progress)).await
         }
         Flow::ResetDaliInputs => {
@@ -360,7 +361,7 @@ pub async fn run<P: Port>(p: &mut P, flow: Flow, mut d: SensorData, progress: &d
             }
             types.extend_from_slice(&[9, 10]);
             for (k, t) in types.iter().enumerate() {
-                progress(&format!("DALI-Eingänge löschen ({}/{})", k + 1, types.len()), k as f32 / (types.len() + 2) as f32);
+                progress(&trf!("DALI-Eingänge löschen ({}/{})", "Clearing DALI inputs ({}/{})", k + 1, types.len()), k as f32 / (types.len() + 2) as f32);
                 p.request(261, &[*t], Some(262), 2000, 3).await?;
                 sleep(5000).await;
             }
@@ -379,7 +380,7 @@ pub async fn run<P: Port>(p: &mut P, flow: Flow, mut d: SensorData, progress: &d
                 types.push(21);
             }
             for (k, t) in types.iter().enumerate() {
-                progress("Zonen löschen…", k as f32 / types.len() as f32);
+                progress(tr("Zonen löschen…", "Clearing zones…"), k as f32 / types.len() as f32);
                 p.request(261, &[*t], Some(262), 2000, 3).await?;
             }
             upload(p, &mut d, &[Block::UserConfig]).await?;
@@ -402,7 +403,7 @@ pub async fn run<P: Port>(p: &mut P, flow: Flow, mut d: SensorData, progress: &d
             let r = get(p, 322, 323).await?;
             if r.first() == Some(&1) {
                 d.calib_pending = true;
-                return Err("Die Kalibrierung erfolgt bereits.".into());
+                return Err(tr("Die Kalibrierung erfolgt bereits.", "Calibration is already running.").into());
             }
             p.request(321, &[1], None, 2000, 1).await?;
             d.calib_pending = true;
@@ -410,14 +411,14 @@ pub async fn run<P: Port>(p: &mut P, flow: Flow, mut d: SensorData, progress: &d
         }
         Flow::DeskLux { zone, off, on } => {
             let z0 = zone.saturating_sub(1);
-            progress("Alle Leuchten aus…", 0.1);
+            progress(tr("Alle Leuchten aus…", "All luminaires off…"), 0.1);
             p.request(1030, &[10, 0, 0], Some(1064), 2000, 3).await?;
             let mut q = vec![z0];
             q.extend_from_slice(&off.to_le_bytes());
             let r = p.request(327, &q, Some(335), 10_000, 1).await?;
-            ack(&r, "Tageslicht am Arbeitsplatz")?;
+            ack(&r, tr("Tageslicht am Arbeitsplatz", "Daylight at the desk"))?;
             d.set_z16(zone as usize, Z_DAYLIGHT, off);
-            progress("Alle Leuchten ein…", 0.5);
+            progress(tr("Alle Leuchten ein…", "All luminaires on…"), 0.5);
             p.request(1030, &[10, 1, 0], Some(1064), 2000, 3).await?;
             let mut q = vec![z0];
             q.extend_from_slice(&on.to_le_bytes());
@@ -432,9 +433,9 @@ pub async fn run<P: Port>(p: &mut P, flow: Flow, mut d: SensorData, progress: &d
         Flow::SetScene { scene, levels } => {
             let n = levels.len().max(1);
             for (k, (sa, lvl)) in levels.into_iter().enumerate() {
-                progress(&format!("Lichtszene {}: A{sa}", scene + 1), k as f32 / n as f32);
+                progress(&trf!("Lichtszene {}: A{sa}", "Light scene {}: A{sa}", scene + 1), k as f32 / n as f32);
                 let r = p.request(1035, &[sa, scene, lvl], Some(1069), 2000, 3).await?;
-                ack(&r, &format!("Szene A{sa}"))?;
+                ack(&r, &trf!("Szene A{sa}", "Scene A{sa}"))?;
                 if let Some(dev) = d.devices.iter_mut().find(|x| x.sa == sa) {
                     if (scene as usize) < 16 {
                         dev.scenes[scene as usize] = lvl;
@@ -449,7 +450,7 @@ pub async fn run<P: Port>(p: &mut P, flow: Flow, mut d: SensorData, progress: &d
             d.learned = None;
             let start = std::time::Instant::now();
             while start.elapsed().as_secs() < secs {
-                progress("Drücke jetzt den Taster…", start.elapsed().as_secs_f32() / secs as f32);
+                progress(tr("Drücke jetzt den Taster…", "Press the button now…"), start.elapsed().as_secs_f32() / secs as f32);
                 if let Some((_, r)) = p.note(&[ev], 1000).await {
                     if dali && r.len() >= 2 {
                         d.learned = Some((vec![r[0]], r[1]));
@@ -464,13 +465,13 @@ pub async fn run<P: Port>(p: &mut P, flow: Flow, mut d: SensorData, progress: &d
             }
             let _ = p.request(on, &[0], Some(on + 1), 2000, 3).await;
             if d.learned.is_none() {
-                return Err("Kein Tastendruck erkannt.".into());
+                return Err(tr("Kein Tastendruck erkannt.", "No button press detected.").into());
             }
             Ok(d)
         }
         Flow::Rotary { idx, sa, cfg } => {
             let r = p.request(1347, &[idx, sa, cfg], Some(1348), 2000, 3).await?;
-            ack(&r, "Drehregler")?;
+            ack(&r, tr("Drehregler", "Rotary dial"))?;
             d.rotaries[(idx as usize).min(3)] = (sa, cfg);
             Ok(d)
         }
@@ -499,8 +500,8 @@ async fn upload<P: Port>(p: &mut P, d: &mut SensorData, blocks: &[Block]) -> Res
     let order = [Block::Wired, Block::Ble, Block::Profile, Block::UserConfig, Block::DaliPb, Block::TwList, Block::TwPreset, Block::WirelessLink];
     for b in order.iter().filter(|b| blocks.contains(b)) {
         match b {
-            Block::Wired => ack(&p.request(273, &d.wired, Some(274), 2000, 3).await?, "Taster")?,
-            Block::Ble => ack(&p.request(281, &d.ble, Some(288), 2000, 3).await?, "Bluetooth-Taster")?,
+            Block::Wired => ack(&p.request(273, &d.wired, Some(274), 2000, 3).await?, tr("Taster", "Button"))?,
+            Block::Ble => ack(&p.request(281, &d.ble, Some(288), 2000, 3).await?, tr("Bluetooth-Taster", "Bluetooth button"))?,
             Block::Profile => {
                 let sw = d.profile.get(5..PROFILE_LEN).unwrap_or(&[]).to_vec();
                 p.request(311, &sw, Some(312), 2000, 3).await?;
@@ -510,11 +511,11 @@ async fn upload<P: Port>(p: &mut P, d: &mut SensorData, blocks: &[Block]) -> Res
                 let uc = d.uc.clone();
                 crate::detble::check_set(&p.request(269, &uc, Some(270), 2000, 3).await?)?;
             }
-            Block::DaliPb => ack(&p.request(317, &d.dali_pb, Some(318), 2000, 3).await?, "DALI-2-Taster")?,
+            Block::DaliPb => ack(&p.request(317, &d.dali_pb, Some(318), 2000, 3).await?, tr("DALI-2-Taster", "DALI-2 button"))?,
             Block::TwList => {
                 let r = p.request(341, &d.tw_list_payload(), Some(342), 2000, 3).await?;
                 if r.get(1).copied().unwrap_or(0) != 0 {
-                    return Err("Der Melder lehnt die HCL-Kurve ab.".into());
+                    return Err(tr("Der Melder lehnt die HCL-Kurve ab.", "The detector rejects the HCL curve.").into());
                 }
             }
             Block::TwPreset => {
@@ -539,7 +540,7 @@ async fn bus_scan<P: Port>(p: &mut P, mut d: SensorData, progress: &dyn Fn(&str,
         if found.len() >= want {
             break;
         }
-        progress(&format!("Abfrage des DALI-Busses: A{sa}"), 0.8 + 0.2 * found.len() as f32 / want as f32);
+        progress(&trf!("Abfrage des DALI-Busses: A{sa}", "Querying the DALI bus: A{sa}"), 0.8 + 0.2 * found.len() as f32 / want as f32);
         let Ok(t) = get_sa(p, 1036, 1052, sa).await else { continue };
         let dtype = *t.get(1).unwrap_or(&9);
         if t.first() != Some(&0) || dtype == 9 {
@@ -584,7 +585,7 @@ pub struct DemoPort(pub Arc<Mutex<DemoSensor>>);
 impl Port for DemoPort {
     async fn request(&mut self, ty: u16, payload: &[u8], reply: Option<u16>, _ms: u64, _tries: u32) -> Result<Vec<u8>, String> {
         sleep(if reply.is_some() { 90 } else { 40 }).await;
-        let r = self.0.lock().map_err(|_| "Demo-Melder gesperrt".to_string())?.handle(ty, payload)?;
+        let r = self.0.lock().map_err(|_| tr("Demo-Melder gesperrt", "Demo detector locked").to_string())?.handle(ty, payload)?;
         Ok(if reply.is_some() { r } else { Vec::new() })
     }
     async fn note(&mut self, types: &[u16], ms: u64) -> Option<(u16, Vec<u8>)> {

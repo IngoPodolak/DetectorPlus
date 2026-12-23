@@ -4,6 +4,7 @@
 // downloaded once and opened later without internet. See MECHANICS.md.
 
 use crate::cloud::{open_url, Task};
+use crate::i18n::tr;
 use crate::theme::*;
 use eframe::egui::{self, RichText};
 use std::path::PathBuf;
@@ -30,6 +31,23 @@ pub const LANGS: [(&str, &str); 10] = [
 pub const IR_ARTICLES: [&str; 31] = [
     "41-100", "41-400", "41-600", "41-601", "41-620", "41-650ALL", "41-657", "41-680ALL", "41-686", "41-687", "41-700", "41-701", "41-720", "41-721", "41-750", "41-751", "41-752", "41-753", "41-760", "41-761", "41-762", "41-763", "41-770", "41-771", "41-773", "41-774", "41-775", "41-780", "41-781", "41-784", "41-785",
 ];
+
+/// Name of a manual language as shown in the language list.
+fn lang_name(code: &str, de: &'static str) -> &'static str {
+    match code {
+        "de-DE" => tr("Deutsch", "German"),
+        "en-GB" => tr("Englisch", "English"),
+        "nl-NL" => tr("Niederländisch", "Dutch"),
+        "fr-FR" => tr("Französisch", "French"),
+        "it-IT" => tr("Italienisch", "Italian"),
+        "da-DK" => tr("Dänisch", "Danish"),
+        "nb-NO" => tr("Norwegisch", "Norwegian"),
+        "sv-SE" => tr("Schwedisch", "Swedish"),
+        "pl-PL" => tr("Polnisch", "Polish"),
+        "sk-SK" => tr("Slowakisch", "Slovak"),
+        _ => de,
+    }
+}
 
 pub fn url(sku: &str, lang: &str) -> String {
     format!("{CDN}{sku}_{lang}_manualtechnical.pdf")
@@ -107,8 +125,8 @@ fn get_bytes(agent: &ureq::Agent, u: &str) -> Result<Option<Vec<u8>>, String> {
             Ok(Some(bytes))
         }
         Err(ureq::Error::Status(403 | 404 | 410, _)) => Ok(None),
-        Err(ureq::Error::Status(c, _)) => Err(format!("Server antwortet mit Fehler {c}.")),
-        Err(ureq::Error::Transport(t)) => Err(format!("Keine Internetverbindung: {t}")),
+        Err(ureq::Error::Status(c, _)) => Err(trf!("Server antwortet mit Fehler {c}.", "Server returned error {c}.")),
+        Err(ureq::Error::Transport(t)) => Err(trf!("Keine Internetverbindung: {t}", "No internet connection: {t}")),
     }
 }
 
@@ -160,7 +178,7 @@ pub struct Product {
 pub fn products() -> Vec<Product> {
     let mut v: Vec<Product> = crate::catalog::all()
         .into_iter()
-        .map(|m| Product { sku: m.article.to_string(), label: format!("{} · {} · {}", m.short, m.kind.label(), m.mount), ir: false })
+        .map(|m| Product { sku: m.article.to_string(), label: format!("{} · {} · {}", m.short, m.kind.label(), crate::catalog::mount_text(m.mount)), ir: false })
         .collect();
     v.sort_by(|a, b| a.sku.cmp(&b.sku));
     v.extend(IR_ARTICLES.iter().map(|a| Product { sku: a.to_string(), label: "Infrarot-Melder".into(), ir: true }));
@@ -253,7 +271,7 @@ impl Manuals {
     fn download_all(&mut self, ctx: &egui::Context) {
         let todo: Vec<String> = self.products.iter().filter(|p| self.show_ir || !p.ir).filter(|p| matches!(self.state(&p.sku), State::Unknown | State::Failed)).map(|p| p.sku.clone()).collect();
         if todo.is_empty() {
-            self.msg = Some(("Alle Handbücher dieser Sprache sind schon gespeichert.".into(), true));
+            self.msg = Some((tr("Alle Handbücher dieser Sprache sind schon gespeichert.", "All manuals in this language are already saved.").into(), true));
             return;
         }
         for s in &todo {
@@ -266,7 +284,7 @@ impl Manuals {
         std::thread::spawn(move || {
             for s in todo {
                 let r = download(&s, &lang);
-                let offline = matches!(&r, Err(e) if e.starts_with("Keine Internetverbindung"));
+                let offline = matches!(&r, Err(e) if (e.starts_with("Keine Internetverbindung") || e.starts_with("No internet connection")));
                 if tx.send((s, r)).is_err() {
                     return;
                 }
@@ -293,7 +311,7 @@ impl Manuals {
             self.result(&s, &l, r.clone());
             match r {
                 Ok(true) if open => open_url(&file(&s, &l).to_string_lossy()),
-                Ok(false) if open => self.msg = Some((format!("Für {s} gibt es kein Handbuch in dieser Sprache."), false)),
+                Ok(false) if open => self.msg = Some((trf!("Für {s} gibt es kein Handbuch in dieser Sprache.", "There is no manual for {s} in this language."), false)),
                 Err(e) => self.msg = Some((e, false)),
                 _ => {}
             }
@@ -335,7 +353,7 @@ impl Manuals {
             }
             if self.msg.is_none() {
                 let saved = self.products.iter().filter(|p| self.state(&p.sku) == State::Saved).count();
-                self.msg = Some((format!("Fertig: {saved} Handbücher sind offline verfügbar."), true));
+                self.msg = Some((trf!("Fertig: {saved} Handbücher sind offline verfügbar.", "Done: {saved} manuals are available offline."), true));
             }
         }
     }
@@ -366,18 +384,18 @@ impl Manuals {
 
     fn page_ui(&mut self, ui: &mut egui::Ui, phone: bool) {
         let ctx = ui.ctx().clone();
-        ui.label(title("Handbücher", title_size(ui, 32.0)));
+        ui.label(title(tr("Handbücher", "Manuals"), title_size(ui, 32.0)));
         ui.add_space(4.0);
-        ui.label(RichText::new("Technische Handbücher der Melder. Einmal herunterladen, danach ohne Internet öffnen.").size(if phone { 15.5 } else { 17.0 }));
+        ui.label(RichText::new(tr("Technische Handbücher der Melder. Einmal herunterladen, danach ohne Internet öffnen.", "Technical manuals for the detectors. Download once, then open without internet.")).size(if phone { 15.5 } else { 17.0 }));
         ui.add_space(if phone { 8.0 } else { 14.0 });
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("Sprache").size(16.0));
-                let cur = LANGS.iter().find(|(c, _)| *c == self.lang).map(|(_, n)| *n).unwrap_or("");
+                ui.label(RichText::new(tr("Sprache", "Language")).size(16.0));
+                let cur = LANGS.iter().find(|(c, _)| *c == self.lang).map(|(c, n)| lang_name(c, n)).unwrap_or("");
                 egui::ComboBox::from_id_salt("man_lang").selected_text(cur).show_ui(ui, |ui| {
                     for (c, n) in LANGS {
-                        if ui.selectable_label(self.lang == c, n).clicked() && self.lang != c {
+                        if ui.selectable_label(self.lang == c, lang_name(c, n)).clicked() && self.lang != c {
                             self.lang = c.to_string();
                             if self.persist {
                                 let _ = std::fs::create_dir_all(crate::fwupdate::data_dir());
@@ -387,14 +405,14 @@ impl Manuals {
                         }
                     }
                 });
-                ui.checkbox(&mut self.show_ir, "Infrarot-Melder einbeziehen");
+                ui.checkbox(&mut self.show_ir, tr("Infrarot-Melder einbeziehen", "Include infrared detectors"));
             });
             ui.add_space(4.0);
             // buttons: right-aligned on a wide screen, below each other on a phone
             let busy = self.bulk.is_some();
             let bw = if phone { ui.available_width().min(if ui.available_width() < 560.0 { 320.0 } else { 240.0 }) } else { 200.0 };
-            let all = egui::Button::new(RichText::new(if busy { "Lädt…" } else { "Alle herunterladen" }).size(16.0).color(ON_AMBER)).fill(AMBER).corner_radius(24.0).min_size(egui::vec2(bw, 42.0));
-            let folder = if phone { pill("Ordner öffnen").min_size(egui::vec2(bw, 42.0)) } else { pill("Ordner öffnen") };
+            let all = egui::Button::new(RichText::new(if busy { tr("Lädt…", "Loading…") } else { tr("Alle herunterladen", "Download all") }).size(16.0).color(ON_AMBER)).fill(AMBER).corner_radius(24.0).min_size(egui::vec2(bw, 42.0));
+            let folder = if phone { pill(tr("Ordner öffnen", "Open folder")).min_size(egui::vec2(bw, 42.0)) } else { pill(tr("Ordner öffnen", "Open folder")) };
             let (mut do_all, mut do_folder) = (false, false);
             if phone && ui.available_width() < 560.0 {
                 do_all = ui.add_enabled(!busy, all).clicked();
@@ -425,11 +443,11 @@ impl Manuals {
             let missing = self.products.iter().filter(|p| (self.show_ir || !p.ir) && self.state(&p.sku) == State::Missing).count();
             ui.add_space(6.0);
             if let Some((_, got, total)) = &self.bulk {
-                ui.add(egui::ProgressBar::new(*got as f32 / (*total).max(1) as f32).text(format!("{got} von {total}")).fill(AMBER_BAR()));
+                ui.add(egui::ProgressBar::new(*got as f32 / (*total).max(1) as f32).text(trf!("{got} von {total}", "{got} of {total}")).fill(AMBER_BAR()));
             }
-            ui.label(RichText::new(format!("{saved} von {n} gespeichert · {missing} gibt es in dieser Sprache nicht")).color(MUTED()));
+            ui.label(RichText::new(trf!("{saved} von {n} gespeichert · {missing} gibt es in dieser Sprache nicht", "{saved} of {n} saved · {missing} not available in this language")).color(MUTED()));
             // long folder path: allowed to break anywhere so it never widens the page
-            let mut job = egui::text::LayoutJob::single_section(format!("Ordner: {}", dir(&self.lang).display()), egui::TextFormat { font_id: egui::FontId::proportional(13.0), color: MUTED(), ..Default::default() });
+            let mut job = egui::text::LayoutJob::single_section(format!("{} {}", tr("Ordner:", "Folder:"), dir(&self.lang).display()), egui::TextFormat { font_id: egui::FontId::proportional(13.0), color: MUTED(), ..Default::default() });
             job.wrap = egui::text::TextWrapping { max_width: ui.available_width(), break_anywhere: true, ..Default::default() };
             ui.label(job);
             if let Some((m, ok)) = &self.msg {
@@ -439,10 +457,10 @@ impl Manuals {
         ui.add_space(if phone { 8.0 } else { 12.0 });
         ui.horizontal(|ui| {
             if !phone {
-                ui.label("Suchen");
+                ui.label(tr("Suchen", "Search"));
             }
             let w = if phone { ui.available_width() } else { 280.0 };
-            ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("🔍 Artikelnummer oder Typ suchen").background_color(CARD_HI()).margin(egui::vec2(10.0, 8.0)).desired_width(w));
+            ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text(tr("🔍 Artikelnummer oder Typ suchen", "🔍 Search article number or type")).background_color(CARD_HI()).margin(egui::vec2(10.0, 8.0)).desired_width(w));
         });
         ui.add_space(8.0);
         let f = self.filter.to_lowercase();
@@ -450,8 +468,8 @@ impl Manuals {
             .products
             .iter()
             .filter(|p| self.show_ir || !p.ir)
-            .filter(|p| f.is_empty() || p.sku.to_lowercase().contains(&f) || p.label.to_lowercase().contains(&f))
-            .map(|p| (p.sku.clone(), p.label.clone()))
+            .map(|p| (p.sku.clone(), if p.ir { tr("Infrarot-Melder", "Infrared detector").to_string() } else { p.label.clone() }))
+            .filter(|(sku, label)| f.is_empty() || sku.to_lowercase().contains(&f) || label.to_lowercase().contains(&f))
             .collect();
         let mut open = None;
         let mut fetch = None;
@@ -464,28 +482,28 @@ impl Manuals {
             let p = |t: &str| if use_cards { egui::Button::new(RichText::new(t).size(15.0).color(ON_AMBER)).fill(AMBER).corner_radius(18.0).min_size(egui::vec2(0.0, 34.0)) } else { pill(t) };
             let g = |t: &str| egui::Button::new(RichText::new(t).size(if use_cards { 15.0 } else { 16.0 })).fill(CARD_HI()).corner_radius(18.0).min_size(egui::vec2(0.0, if use_cards { 34.0 } else { 42.0 }));
             if st == State::Saved {
-                if ui.add(p("Öffnen")).clicked() {
+                if ui.add(p(tr("Öffnen", "Open"))).clicked() {
                     *open = Some(sku.clone());
                 }
-            } else if st != State::Loading && st != State::Missing && ui.add(p("Herunterladen")).clicked() {
+            } else if st != State::Loading && st != State::Missing && ui.add(p(tr("Herunterladen", "Download"))).clicked() {
                 *fetch = Some(sku.clone());
             }
-            if st == State::Missing && ui.add(p("Erneut versuchen")).clicked() {
+            if st == State::Missing && ui.add(p(tr("Erneut versuchen", "Try again"))).clicked() {
                 *fetch = Some(sku.clone());
             }
-            if matches!(st, State::Missing | State::Failed) && ui.add(g("Online ansehen")).on_hover_text("Produktseite mit Downloads im Browser öffnen").clicked() {
+            if matches!(st, State::Missing | State::Failed) && ui.add(g(tr("Online ansehen", "View online"))).on_hover_text(tr("Produktseite mit Downloads im Browser öffnen", "Open the product page with downloads in the browser")).clicked() {
                 open_url(&product_page(sku, &lang));
             }
-            if st != State::Saved && st != State::Loading && ui.add(g("PDF zuordnen…")).on_hover_text("Ein selbst heruntergeladenes Handbuch für diesen Melder speichern").clicked() {
+            if st != State::Saved && st != State::Loading && ui.add(g(tr("PDF zuordnen…", "Assign PDF…"))).on_hover_text(tr("Ein selbst heruntergeladenes Handbuch für diesen Melder speichern", "Save a manual you downloaded yourself for this detector")).clicked() {
                 *assign = Some(sku.clone());
             }
         };
         let state_text = |st: State| match st {
-            State::Saved => ("offline verfügbar", GREEN),
-            State::Missing => ("nicht vorhanden", MUTED()),
-            State::Loading => ("lädt…", AMBER_TEXT()),
-            State::Failed => ("Fehler", CORAL),
-            State::Unknown => ("nicht geladen", MUTED()),
+            State::Saved => (tr("offline verfügbar", "available offline"), GREEN),
+            State::Missing => (tr("nicht vorhanden", "not available"), MUTED()),
+            State::Loading => (tr("lädt…", "loading…"), AMBER_TEXT()),
+            State::Failed => (tr("Fehler", "Error"), CORAL),
+            State::Unknown => (tr("nicht geladen", "not downloaded"), MUTED()),
         };
         if use_cards {
             // one small card per manual
@@ -536,14 +554,14 @@ impl Manuals {
             self.fetch(&ctx, &s, false);
         }
         if let Some(s) = assign {
-            if let Some(src) = crate::files::pick(Some(&format!("Handbuch für {s}")), "PDF", &["pdf"]) {
+            if let Some(src) = crate::files::pick(Some(&trf!("Handbuch für {s}", "Manual for {s}")), "PDF", &["pdf"]) {
                 let r = std::fs::create_dir_all(dir(&self.lang)).and_then(|_| std::fs::copy(&src, file(&s, &self.lang)));
                 match r {
                     Ok(_) => {
                         self.state.insert((self.lang.clone(), s.clone()), State::Saved);
-                        self.msg = Some((format!("Handbuch für {s} gespeichert."), true));
+                        self.msg = Some((trf!("Handbuch für {s} gespeichert.", "Manual for {s} saved."), true));
                     }
-                    Err(e) => self.msg = Some((format!("Konnte die Datei nicht speichern: {e}"), false)),
+                    Err(e) => self.msg = Some((trf!("Konnte die Datei nicht speichern: {e}", "Could not save the file: {e}"), false)),
                 }
             }
         }

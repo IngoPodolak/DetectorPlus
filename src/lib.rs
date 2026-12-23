@@ -2,6 +2,8 @@
 // adapter. The desktop program (main.rs) and the Android app (android/) both
 // start from here.
 
+#[macro_use]
+mod i18n;
 mod app;
 mod appupdate;
 mod awake;
@@ -210,6 +212,12 @@ pub fn set_keep_screen_on(f: fn(bool)) {
 #[cfg(target_os = "android")]
 pub fn set_clipboard(f: fn(&str)) {
     let _ = clip::HOOK.set(f);
+}
+
+/// Android: the phone's language ("de-DE", "en-US" …) for "Sprache: System".
+#[cfg(target_os = "android")]
+pub fn set_system_language(tag: &str) {
+    i18n::set_system_language(tag);
 }
 
 /// Called by the Android shell when the phone switches between light and dark.

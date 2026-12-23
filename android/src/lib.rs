@@ -84,6 +84,14 @@ pub extern "system" fn Java_io_github_ingopodolak_detectorplus_MainActivity_nati
     }
 }
 
+/// The phone's language ("de-DE", "en-US" …).
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_ingopodolak_detectorplus_MainActivity_nativeLanguage(env: JNIEnv, _class: JClass, tag: jni::objects::JString) {
+    if let Ok(s) = env.get_string(tag) {
+        detector_tool::set_system_language(&String::from(s));
+    }
+}
+
 /// Status bar, navigation bar and keyboard sizes in pixels.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_io_github_ingopodolak_detectorplus_MainActivity_nativeInsets(_env: JNIEnv, _class: JClass, top: jint, bottom: jint, left: jint, right: jint) {

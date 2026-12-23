@@ -6,6 +6,7 @@
 use crate::detector::{Kind, Tab};
 use crate::flows::{Block, Flow};
 use crate::graphics::{self, Icon};
+use crate::i18n::tr;
 use crate::pages::{Card, PageCtx, Pages};
 use crate::sensor::*;
 use crate::theme::*;
@@ -241,40 +242,40 @@ pub fn switch_funcs(a: &Avail) -> Vec<(Func, bool)> {
 /// List label of a function (`switch`: wording of the switch lists).
 pub fn func_label(f: Func, switch: bool) -> String {
     match f {
-        Func::NoAction => "Keine Aktion".into(),
-        Func::OnDim if switch => "EIN".into(),
-        Func::OnlyOff if switch => "AUS".into(),
-        Func::OnDim => "EIN und Dimmen (hoch/runter)".into(),
-        Func::OnOffDim => "EIN/AUS und Dimmen (hoch/runter)".into(),
-        Func::OnlyOff => "Nur ausschalten".into(),
-        Func::OnlyOn => "Nur einschalten".into(),
-        Func::OnOff => "EIN/AUS schalten".into(),
-        Func::Warmer => "Wärmer dimmen".into(),
-        Func::Cooler => "Kühler dimmen".into(),
-        Func::WarmerCooler => "Wärmer/kühler dimmen".into(),
-        Func::TwPreset(n) => format!("Tunable White Voreinstellung {n}"),
-        Func::Scene => "Lichtszene".into(),
-        Func::Daylight => "Standard Tageslichtsteuerung".into(),
-        Func::NightOn => "Nachtmodus EIN".into(),
-        Func::NightOff => "Nachtmodus AUS".into(),
-        Func::DoorOpen => "Falttür offen".into(),
-        Func::DoorClosed => "Falttür geschlossen".into(),
-        Func::Level => "EIN bei festem Lichtwert".into(),
+        Func::NoAction => tr("Keine Aktion", "No action").into(),
+        Func::OnDim if switch => tr("EIN", "ON").into(),
+        Func::OnlyOff if switch => tr("AUS", "OFF").into(),
+        Func::OnDim => tr("EIN und Dimmen (hoch/runter)", "ON and dim (up/down)").into(),
+        Func::OnOffDim => tr("EIN/AUS und Dimmen (hoch/runter)", "ON/OFF and dim (up/down)").into(),
+        Func::OnlyOff => tr("Nur ausschalten", "Switch off only").into(),
+        Func::OnlyOn => tr("Nur einschalten", "Switch on only").into(),
+        Func::OnOff => tr("EIN/AUS schalten", "Switch ON/OFF").into(),
+        Func::Warmer => tr("Wärmer dimmen", "Dim warmer").into(),
+        Func::Cooler => tr("Kühler dimmen", "Dim cooler").into(),
+        Func::WarmerCooler => tr("Wärmer/kühler dimmen", "Dim warmer/cooler").into(),
+        Func::TwPreset(n) => trf!("Tunable White Voreinstellung {n}", "Tunable White preset {n}"),
+        Func::Scene => tr("Lichtszene", "Light scene").into(),
+        Func::Daylight => tr("Standard Tageslichtsteuerung", "Standard daylight control").into(),
+        Func::NightOn => tr("Nachtmodus EIN", "Night mode ON").into(),
+        Func::NightOff => tr("Nachtmodus AUS", "Night mode OFF").into(),
+        Func::DoorOpen => tr("Falttür offen", "Folding door open").into(),
+        Func::DoorClosed => tr("Falttür geschlossen", "Folding door closed").into(),
+        Func::Level => tr("EIN bei festem Lichtwert", "ON at fixed light level").into(),
     }
 }
 
 /// Short text for summaries.
 fn func_short(f: Func, scene: u8, level: u8) -> String {
     match f {
-        Func::NoAction => "Keine Aktion".into(),
-        Func::OnDim => "EIN + Dimmen".into(),
-        Func::OnOffDim => "EIN/AUS + Dimmen".into(),
-        Func::OnlyOff => "Nur AUS".into(),
-        Func::OnlyOn => "Nur EIN".into(),
-        Func::OnOff => "EIN/AUS".into(),
-        Func::Scene => format!("Lichtszene {}", scene + 1),
-        Func::Level => format!("EIN mit {level} %"),
-        Func::TwPreset(n) => format!("TW-Voreinstellung {n}"),
+        Func::NoAction => tr("Keine Aktion", "No action").into(),
+        Func::OnDim => tr("EIN + Dimmen", "ON + dim").into(),
+        Func::OnOffDim => tr("EIN/AUS + Dimmen", "ON/OFF + dim").into(),
+        Func::OnlyOff => tr("Nur AUS", "OFF only").into(),
+        Func::OnlyOn => tr("Nur EIN", "ON only").into(),
+        Func::OnOff => tr("EIN/AUS", "ON/OFF").into(),
+        Func::Scene => trf!("Lichtszene {}", "Light scene {}", scene + 1),
+        Func::Level => trf!("EIN mit {level} %", "ON at {level} %"),
+        Func::TwPreset(n) => trf!("TW-Voreinstellung {n}", "TW preset {n}"),
         f => func_label(f, false),
     }
 }
@@ -283,38 +284,41 @@ fn func_short(f: Func, scene: u8, level: u8) -> String {
 pub fn zones_text(cfg: u8) -> String {
     let mut v: Vec<String> = Vec::new();
     if cfg & PB_ALL_ZONES == PB_ALL_ZONES {
-        v.push("Alle Zonen".into());
+        v.push(tr("Alle Zonen", "All zones").into());
     } else {
         for n in 1..=4u8 {
             if cfg & (1 << n) != 0 {
-                v.push(format!("Zone {n}"));
+                v.push(trf!("Zone {n}", "Zone {n}"));
             }
         }
     }
     if cfg & PB_MUZ != 0 {
-        v.push("Multizone".into());
+        v.push(tr("Multizone", "Multizone").into());
     }
     if cfg & PB_RELAY != 0 {
-        v.push("Internes Relais".into());
+        v.push(tr("Internes Relais", "Internal relay").into());
     }
-    if v.is_empty() { "Keine Zone".into() } else { v.join(", ") }
+    if v.is_empty() { tr("Keine Zone", "No zone").into() } else { v.join(", ") }
 }
 
 fn channels_text(cfg: u8) -> String {
     match (cfg & PB_ZONE1 != 0, cfg & PB_ZONE2 != 0) {
-        (true, true) => "Kanal 1 und 2".into(),
-        (false, true) => "Kanal 2".into(),
-        (true, false) => "Kanal 1".into(),
-        _ => "Kein Kanal".into(),
+        (true, true) => tr("Kanal 1 und 2", "Channel 1 and 2").into(),
+        (false, true) => tr("Kanal 2", "Channel 2").into(),
+        (true, false) => tr("Kanal 1", "Channel 1").into(),
+        _ => tr("Kein Kanal", "No channel").into(),
     }
 }
 
 fn hold_text(ms: u16) -> String {
     match ms {
-        500 => "0,5 Sekunden".into(),
-        1000 => "1 Sekunde".into(),
-        1600 => "1,6 Sekunden".into(),
-        v => format!("{} Sekunden", v as f32 / 1000.0).replace('.', ","),
+        500 => tr("0,5 Sekunden", "0.5 seconds").into(),
+        1000 => tr("1 Sekunde", "1 second").into(),
+        1600 => tr("1,6 Sekunden", "1.6 seconds").into(),
+        v => {
+            let s = format!("{}", v as f32 / 1000.0);
+            if crate::i18n::en() { format!("{s} seconds") } else { format!("{} Sekunden", s.replace('.', ",")) }
+        }
     }
 }
 
@@ -400,16 +404,16 @@ fn pb_summary(pb: Pb, bc: bool) -> String {
     let d = Draft::from_pb(pb);
     let zones = if bc { "Broadcast".to_string() } else { zones_text(pb.cfg) };
     if d.switch {
-        format!("Schalter: {} / {} · {}", func_short(if d.f1 == Func::OnDim { Func::OnlyOn } else { d.f1 }, d.scene1, d.level1), func_short(if d.f2 == Func::OnlyOff { Func::OnlyOff } else { d.f2 }, d.scene2, d.level2), zones)
+        format!("{} {} / {} · {}", tr("Schalter:", "Switch:"),func_short(if d.f1 == Func::OnDim { Func::OnlyOn } else { d.f1 }, d.scene1, d.level1), func_short(if d.f2 == Func::OnlyOff { Func::OnlyOff } else { d.f2 }, d.scene2, d.level2), zones)
     } else if pb.f1 == FN_NONE {
-        "Nicht belegt".into()
+        tr("Nicht belegt", "Not assigned").into()
     } else {
         format!("{} · {}", func_short(d.f1, d.scene1, d.level1), zones)
     }
 }
 
 fn v230_ble_summary(pb: Pb) -> String {
-    let f = if pb.f1 == FN_ONLY_ON { "Nur EIN schalten" } else { "EIN/AUS schalten" };
+    let f = if pb.f1 == FN_ONLY_ON { tr("Nur EIN schalten", "Switch ON only") } else { tr("EIN/AUS schalten", "Switch ON/OFF") };
     format!("{f} · {}", channels_text(pb.cfg))
 }
 
@@ -472,21 +476,21 @@ fn fixed_row(ui: &mut egui::Ui, text: &str) {
 fn zone_checks(ui: &mut egui::Ui, cfg: &mut u8, d: &SensorData, relay: bool, forced: bool) {
     let zones = d.used_zones();
     if zones.is_empty() {
-        widgets::info(ui, "Keine Zone mit Leuchten gefunden. Weise zuerst Leuchten den Zonen zu.");
+        widgets::info(ui, tr("Keine Zone mit Leuchten gefunden. Weise zuerst Leuchten den Zonen zu.", "No zone with luminaires found. Assign luminaires to the zones first."));
     }
     for n in zones {
         let bit = 1u8 << n;
         let mut on = forced || *cfg & bit != 0;
-        if widgets::check_row(ui, &mut on, &format!("Zone {n}"), !forced) {
+        if widgets::check_row(ui, &mut on, &trf!("Zone {n}", "Zone {n}"), !forced) {
             *cfg = if on { *cfg | bit } else { *cfg & !bit };
         }
     }
     let mut extra = vec![];
     if d.zones.in_muz > 0 {
-        extra.push((PB_MUZ, "Multizone"));
+        extra.push((PB_MUZ, tr("Multizone", "Multizone")));
     }
     if relay && d.relay() == RELAY_LIGHTING {
-        extra.push((PB_RELAY, "Internes Relais"));
+        extra.push((PB_RELAY, tr("Internes Relais", "Internal relay")));
     }
     for (bit, name) in extra {
         let mut on = *cfg & bit != 0;
@@ -495,7 +499,7 @@ fn zone_checks(ui: &mut egui::Ui, cfg: &mut u8, d: &SensorData, relay: bool, for
         }
     }
     if forced {
-        widgets::info(ui, "Diese Funktion wirkt immer auf alle Zonen.");
+        widgets::info(ui, tr("Diese Funktion wirkt immer auf alle Zonen.", "This function always acts on all zones."));
     }
 }
 
@@ -616,9 +620,9 @@ impl ButtonPages {
         match after {
             After::Pop(n) => {
                 self.stack.truncate(n);
-                *c.toast = Some(("Gespeichert.".into(), true));
+                *c.toast = Some((tr("Gespeichert.", "Saved.").into(), true));
             }
-            After::Activated => *c.toast = Some(("Bluetooth-Taster sind eingeschaltet.".into(), true)),
+            After::Activated => *c.toast = Some((tr("Bluetooth-Taster sind eingeschaltet.", "Bluetooth buttons are switched on.").into(), true)),
             After::Scan => {
                 let n = c.data.count_103.0;
                 if n == 0 && c.data.inputs.is_empty() {
@@ -627,12 +631,12 @@ impl ButtonPages {
                 } else {
                     self.scan_fails = 0;
                     self.dali2_started = true;
-                    *c.toast = Some((format!("{} DALI-2-Eingabegeräte gefunden.", n.max(c.data.inputs.len() as u8)), true));
+                    *c.toast = Some((trf!("{} DALI-2-Eingabegeräte gefunden.", "{} DALI-2 input devices found.", n.max(c.data.inputs.len() as u8)), true));
                 }
             }
             After::RotaryScan => {
                 let n = c.data.inputs.iter().filter(|(_, t)| is_rotary_input(t)).count();
-                *c.toast = Some((format!("{n} Drehregler gefunden."), true));
+                *c.toast = Some((trf!("{n} Drehregler gefunden.", "{n} rotaries found."), true));
             }
             After::Learned { dali, identify } => self.learned(c, dali, identify),
         }
@@ -640,7 +644,7 @@ impl ButtonPages {
 
     fn learned(&mut self, c: &mut PageCtx, dali: bool, identify: bool) {
         let Some((id, input)) = c.data.learned.clone() else {
-            *c.toast = Some(("Kein Tastendruck erkannt.".into(), false));
+            *c.toast = Some((tr("Kein Tastendruck erkannt.", "No button press detected.").into(), false));
             return;
         };
         if identify {
@@ -650,7 +654,7 @@ impl ButtonPages {
             } else {
                 id.len() >= 3 && (0..4).any(|m| c.data.ble_mac(m)[..] == id[..3])
             };
-            *c.toast = Some((if known { "Taster erkannt – er ist markiert.".into() } else { "Dieser Taster ist noch nicht eingerichtet.".into() }, known));
+            *c.toast = Some((if known { tr("Taster erkannt – er ist markiert.", "Button recognized – it is highlighted.").into() } else { tr("Dieser Taster ist noch nicht eingerichtet.", "This button is not set up yet.").into() }, known));
             self.highlight = Some((id, input, c.now + 5.0));
             return;
         }
@@ -664,7 +668,7 @@ impl ButtonPages {
             let dev = (0..4).find(|&m| d.dali_pb_sa(m) == sa).or_else(|| (0..4).find(|&m| d.dali_pb_sa(m) == 255));
             let slot = dev.and_then(|m| (0..4).find(|&k| d.dali_pb(m, k).1 == input).or_else(|| (0..4).find(|&k| d.dali_pb(m, k).1 == 255)).map(|k| (m, k)));
             let Some((dev, k)) = slot else {
-                self.popup = Some(Popup::Info("Kein freier Platz".into(), "Der Melder unterstützt nur 4 DALI-2-Taster mit höchstens 4 Eingängen pro Gerät.".into()));
+                self.popup = Some(Popup::Info(tr("Kein freier Platz", "No free slot").into(), tr("Der Melder unterstützt nur 4 DALI-2-Taster mit höchstens 4 Eingängen pro Gerät.", "The detector supports only 4 DALI-2 push buttons with up to 4 inputs per device.").into()));
                 return;
             };
             let (pb, inst) = d.dali_pb(dev, k);
@@ -673,13 +677,13 @@ impl ButtonPages {
             self.stack.push(Page::Dali2Func { dev, k, sa, instance: input, new });
         } else {
             if id.len() < 3 {
-                *c.toast = Some(("Unbekannte Antwort des Melders.".into(), false));
+                *c.toast = Some((tr("Unbekannte Antwort des Melders.", "Unknown response from the detector.").into(), false));
                 return;
             }
             let mac = [id[0], id[1], id[2]];
             let input = (input as usize).min(3);
             let Some(dev) = c.data.ble_slot_for(mac) else {
-                self.popup = Some(Popup::Info("Maximale Anzahl an Bluetooth-Tastern erreicht".into(), "Du kannst nur 4 Bluetooth-Taster hinzufügen. Entferne zuerst einen anderen Taster.".into()));
+                self.popup = Some(Popup::Info(tr("Maximale Anzahl an Bluetooth-Tastern erreicht", "Maximum number of Bluetooth buttons reached").into(), tr("Du kannst nur 4 Bluetooth-Taster hinzufügen. Entferne zuerst einen anderen Taster.", "You can add only 4 Bluetooth buttons. Remove another button first.").into()));
                 return;
             };
             let pb = if c.data.ble_mac(dev) == mac { c.data.ble_pb(dev, input) } else { Pb::default() };
@@ -698,32 +702,33 @@ impl ButtonPages {
 
     fn heading(&self, p: Page, c: &PageCtx) -> (String, String) {
         let s = |a: &str, b: &str| (a.to_string(), b.to_string());
+        let how = tr("Lege fest, wie sich der Taster verhält.", "Set how the push button behaves.");
         match p {
-            Page::Wired230(i) => (format!("Taster T{}", i + 1), "Lege fest, wie sich der Taster verhält.".into()),
-            Page::StdT1 => s("Taster T1", "Lege fest, wie sich der Taster verhält."),
-            Page::Timing => s("Tastverzögerung", "Wähle, wie lange du einen Taster gedrückt halten musst, bevor das Licht gedimmt wird (heller, dunkler, wärmer, kühler). Das gilt für alle Taster."),
-            Page::WiredList => s("230V Tastereingänge", "Wähle einen Eingang, um seine Funktion festzulegen."),
-            Page::WiredBehaviour(i) => (format!("230V Tastereingang T{}", i + 1), "Was ist an diesem Eingang angeschlossen?".into()),
-            Page::WiredPush(i) => (format!("Taster T{}", i + 1), "Aktion beim Drücken".into()),
-            Page::WiredSwitch1(i) => (format!("Schalter T{}", i + 1), "Aktion, wenn der Schalter geschlossen wird".into()),
+            Page::Wired230(i) => (trf!("Taster T{}", "Push button T{}", i + 1), how.into()),
+            Page::StdT1 => s(tr("Taster T1", "Push button T1"), how),
+            Page::Timing => s(tr("Tastverzögerung", "Press delay"), tr("Wähle, wie lange du einen Taster gedrückt halten musst, bevor das Licht gedimmt wird (heller, dunkler, wärmer, kühler). Das gilt für alle Taster.", "Choose how long a button must be held before the light is dimmed (brighter, darker, warmer, cooler). This applies to all buttons.")),
+            Page::WiredList => s(tr("230V Tastereingänge", "230V button inputs"), tr("Wähle einen Eingang, um seine Funktion festzulegen.", "Choose an input to set its function.")),
+            Page::WiredBehaviour(i) => (trf!("230V Tastereingang T{}", "230V button input T{}", i + 1), tr("Was ist an diesem Eingang angeschlossen?", "What is connected to this input?").into()),
+            Page::WiredPush(i) => (trf!("Taster T{}", "Push button T{}", i + 1), tr("Aktion beim Drücken", "Action on press").into()),
+            Page::WiredSwitch1(i) => (trf!("Schalter T{}", "Switch T{}", i + 1), tr("Aktion, wenn der Schalter geschlossen wird", "Action when the switch is closed").into()),
             Page::WiredSwitch2(i) => {
                 let night = matches!(self.draft.f1, Func::NightOn | Func::NightOff);
-                (format!("Schalter T{}", i + 1), if night { "Funktion bei Deaktivierung".into() } else { "Aktion, wenn der Schalter geöffnet wird".into() })
+                (trf!("Schalter T{}", "Switch T{}", i + 1), if night { tr("Funktion bei Deaktivierung", "Function on deactivation").into() } else { tr("Aktion, wenn der Schalter geöffnet wird", "Action when the switch is opened").into() })
             }
             Page::BleList => {
                 if c.data.bit(UC_FUNC1, F1_BLE_PB) {
-                    s("Bluetooth-Taster", "Tippe auf einen Eingang, um seine Funktion zu ändern.")
+                    s(tr("Bluetooth-Taster", "Bluetooth buttons"), tr("Tippe auf einen Eingang, um seine Funktion zu ändern.", "Tap an input to change its function."))
                 } else {
-                    s("Bluetooth-Taster", "")
+                    s(tr("Bluetooth-Taster", "Bluetooth buttons"), "")
                 }
             }
-            Page::BleAdd => s("Bluetooth-Eingang hinzufügen", "Drücke kurz die Taste des Bluetooth-Tasters, die du einrichten möchtest."),
-            Page::BleFunc { input, .. } => (format!("Bluetooth-Eingang {}", input + 1), "Lege fest, was dieser Eingang bewirkt.".into()),
-            Page::Dali2List => s("DALI-2 Taster", "Taster-Module am DALI-Bus und ihre Eingänge."),
-            Page::Dali2Add => s("DALI-2-Eingang hinzufügen", "Drücke kurz die Taste am DALI-2-Taster, die du einrichten möchtest."),
-            Page::Dali2Func { instance, sa, .. } => (format!("DALI-2-Eingang {} (A{sa})", instance + 1), "Dieser DALI-2-Eingang steuert".into()),
-            Page::RotaryList => s("DALI-2-Drehregler", "Höchstens 4 Drehregler können dem Melder zugewiesen werden."),
-            Page::RotaryFunc { idx, sa, .. } => (format!("Drehregler {} (A{sa})", idx + 1), "Lege fest, was dieser Drehregler steuert.".into()),
+            Page::BleAdd => s(tr("Bluetooth-Eingang hinzufügen", "Add Bluetooth input"), tr("Drücke kurz die Taste des Bluetooth-Tasters, die du einrichten möchtest.", "Briefly press the key of the Bluetooth button you want to set up.")),
+            Page::BleFunc { input, .. } => (trf!("Bluetooth-Eingang {}", "Bluetooth input {}", input + 1), tr("Lege fest, was dieser Eingang bewirkt.", "Set what this input does.").into()),
+            Page::Dali2List => s(tr("DALI-2 Taster", "DALI-2 push buttons"), tr("Taster-Module am DALI-Bus und ihre Eingänge.", "Push-button modules on the DALI bus and their inputs.")),
+            Page::Dali2Add => s(tr("DALI-2-Eingang hinzufügen", "Add DALI-2 input"), tr("Drücke kurz die Taste am DALI-2-Taster, die du einrichten möchtest.", "Briefly press the key on the DALI-2 push button you want to set up.")),
+            Page::Dali2Func { instance, sa, .. } => (trf!("DALI-2-Eingang {} (A{sa})", "DALI-2 input {} (A{sa})", instance + 1), tr("Dieser DALI-2-Eingang steuert", "This DALI-2 input controls").into()),
+            Page::RotaryList => s(tr("DALI-2-Drehregler", "DALI-2 rotaries"), tr("Höchstens 4 Drehregler können dem Melder zugewiesen werden.", "A maximum of 4 rotaries can be assigned to the detector.")),
+            Page::RotaryFunc { idx, sa, .. } => (trf!("Drehregler {} (A{sa})", "Rotary {} (A{sa})", idx + 1), tr("Lege fest, was dieser Drehregler steuert.", "Set what this rotary controls.").into()),
         }
     }
 
@@ -732,22 +737,22 @@ impl ButtonPages {
     fn p_wired230(&mut self, ui: &mut egui::Ui, c: &mut PageCtx, free: bool, i: usize) {
         let two = ch2_lighting(c);
         body(ui, "b230", 80.0, |ui| {
-            widgets::section(ui, "Verhalten des Tasters");
-            widgets::option_list(ui, &mut self.rec.f1, &[(FN_ONLY_ON, "Nur EIN schalten".into()), (FN_ON_OFF, "EIN/AUS schalten".into())]);
-            widgets::info(ui, "„Nur EIN schalten“: Mit dem Taster schaltest du das Licht nur ein. „EIN/AUS schalten“: Du schaltest das Licht damit ein und aus.");
+            widgets::section(ui, tr("Verhalten des Tasters", "Button behavior"));
+            widgets::option_list(ui, &mut self.rec.f1, &[(FN_ONLY_ON, tr("Nur EIN schalten", "Switch ON only").into()), (FN_ON_OFF, tr("EIN/AUS schalten", "Switch ON/OFF").into())]);
+            widgets::info(ui, tr("„Nur EIN schalten“: Mit dem Taster schaltest du das Licht nur ein. „EIN/AUS schalten“: Du schaltest das Licht damit ein und aus.", "“Switch ON only”: the button only switches the light on. “Switch ON/OFF”: the button switches the light on and off."));
             if two {
-                widgets::section(ui, "Dieser Taster steuert");
+                widgets::section(ui, tr("Dieser Taster steuert", "This button controls"));
                 if i == 0 {
-                    fixed_row(ui, "Steuert Kanal 1");
+                    fixed_row(ui, tr("Steuert Kanal 1", "Controls channel 1"));
                     let mut ch2 = self.rec.cfg & PB_ZONE2 != 0;
-                    widgets::check_row(ui, &mut ch2, "Steuert Kanal 2", true);
+                    widgets::check_row(ui, &mut ch2, tr("Steuert Kanal 2", "Controls channel 2"), true);
                     self.rec.cfg = if ch2 { PB_ZONE1 | PB_ZONE2 } else { PB_ZONE1 };
                 } else {
-                    fixed_row(ui, "Steuert Kanal 2");
+                    fixed_row(ui, tr("Steuert Kanal 2", "Controls channel 2"));
                 }
             }
         });
-        if widgets::done_button(ui, "Fertig", free) {
+        if widgets::done_button(ui, tr("Fertig", "Done"), free) {
             let mut pb = self.rec;
             pb.cfg = if i == 0 { if two && pb.cfg & PB_ZONE2 != 0 { PB_ZONE1 | PB_ZONE2 } else { PB_ZONE1 } } else { PB_ZONE2 };
             let mut d = c.data.clone();
@@ -759,13 +764,13 @@ impl ButtonPages {
 
     fn p_std_t1(&mut self, ui: &mut egui::Ui, c: &mut PageCtx, free: bool) {
         body(ui, "bstd", 80.0, |ui| {
-            widgets::section(ui, "Verhalten des Tasters");
-            widgets::option_list(ui, &mut self.rec.f1, &[(FN_ONLY_ON, "Nur Einschalten und Hoch-/Herunterdimmen".into()), (FN_ON_OFF, "EIN-/AUS schalten und Hoch-/Herunterdimmen".into())]);
-            widgets::info(ui, "Kurz drücken schaltet, gedrückt halten dimmt.");
-            widgets::section(ui, "Dieser Taster steuert");
-            fixed_row(ui, "Alle Zonen");
+            widgets::section(ui, tr("Verhalten des Tasters", "Button behavior"));
+            widgets::option_list(ui, &mut self.rec.f1, &[(FN_ONLY_ON, tr("Nur Einschalten und Hoch-/Herunterdimmen", "Switch on only and dim up/down").into()), (FN_ON_OFF, tr("EIN-/AUS schalten und Hoch-/Herunterdimmen", "Switch ON/OFF and dim up/down").into())]);
+            widgets::info(ui, tr("Kurz drücken schaltet, gedrückt halten dimmt.", "A short press switches, press and hold dims."));
+            widgets::section(ui, tr("Dieser Taster steuert", "This button controls"));
+            fixed_row(ui, tr("Alle Zonen", "All zones"));
         });
-        if widgets::done_button(ui, "Fertig", free) {
+        if widgets::done_button(ui, tr("Fertig", "Done"), free) {
             let mut pb = self.rec;
             pb.cfg = PB_ALL_ZONES;
             let mut d = c.data.clone();
@@ -780,7 +785,7 @@ impl ButtonPages {
             let opts: Vec<(u16, String)> = HOLD.iter().map(|&v| (v, hold_text(v))).collect();
             widgets::option_list(ui, &mut self.hold, &opts);
         });
-        if widgets::done_button(ui, "Fertig", free && HOLD.contains(&self.hold)) {
+        if widgets::done_button(ui, tr("Fertig", "Done"), free && HOLD.contains(&self.hold)) {
             let mut d = c.data.clone();
             d.set_u16(UC_T_SP, self.hold);
             d.set_u16(UC_T_LP, self.hold);
@@ -797,12 +802,12 @@ impl ButtonPages {
         body(ui, "bwlist", 80.0, |ui| {
             for k in 0..4 {
                 let pb = c.data.wired_pb(k);
-                if list_row(ui, &format!("230V Tastereingang T{}", k + 1), &pb_summary(pb, bc), false) {
+                if list_row(ui, &trf!("230V Tastereingang T{}", "230V button input T{}", k + 1), &pb_summary(pb, bc), false) {
                     open = Some(k);
                 }
             }
         });
-        if widgets::done_button(ui, "Fertig", true) {
+        if widgets::done_button(ui, tr("Fertig", "Done"), true) {
             self.stack.pop();
             return;
         }
@@ -814,10 +819,10 @@ impl ButtonPages {
 
     fn p_wired_behaviour(&mut self, ui: &mut egui::Ui, c: &mut PageCtx, k: usize) {
         body(ui, "bwbeh", 80.0, |ui| {
-            widgets::option_list(ui, &mut self.draft.switch, &[(false, "Taster (1 Schaltzustand)".into()), (true, "Schalter (2 Schaltzustände)".into())]);
-            widgets::info(ui, "Ein Taster federt nach dem Drücken zurück. Ein Schalter bleibt in seiner Stellung (geschlossen oder geöffnet).");
+            widgets::option_list(ui, &mut self.draft.switch, &[(false, tr("Taster (1 Schaltzustand)", "Push button (1 switching state)").into()), (true, tr("Schalter (2 Schaltzustände)", "Switch (2 switching states)").into())]);
+            widgets::info(ui, tr("Ein Taster federt nach dem Drücken zurück. Ein Schalter bleibt in seiner Stellung (geschlossen oder geöffnet).", "A push button springs back after being pressed. A switch stays in its position (closed or open)."));
         });
-        if widgets::done_button(ui, "Weiter", true) {
+        if widgets::done_button(ui, tr("Weiter", "Next"), true) {
             let stored = c.data.wired_pb(k);
             let sw = self.draft.switch;
             let mut d = Draft::from_pb(stored);
@@ -857,28 +862,28 @@ impl ButtonPages {
     fn sub_pickers(ui: &mut egui::Ui, d: &SensorData, f: Func, scene: &mut u8, level: &mut u8, salt: &str) {
         if f == Func::Scene {
             let list = scene_list(d);
-            widgets::section(ui, "Lichtszene");
-            widgets::info(ui, &format!("{} Lichtszenen gefunden", list.len()));
+            widgets::section(ui, tr("Lichtszene", "Light scene"));
+            widgets::info(ui, &trf!("{} Lichtszenen gefunden", "{} light scenes found", list.len()));
             if !list.is_empty() && !list.contains(scene) {
                 *scene = list[0];
             }
-            widgets::combo(ui, (salt, "scene"), "Lichtszene", scene, &list, |s| format!("Lichtszene {}", s + 1));
+            widgets::combo(ui, (salt, "scene"), tr("Lichtszene", "Light scene"), scene, &list, |s| trf!("Lichtszene {}", "Light scene {}", s + 1));
         }
         if f == Func::Level {
-            widgets::section(ui, "Lichtstärke");
-            widgets::combo(ui, (salt, "level"), "Lichtstärke", level, &LEVELS, |v| format!("{v} %"));
+            widgets::section(ui, tr("Lichtstärke", "Light level"));
+            widgets::combo(ui, (salt, "level"), tr("Lichtstärke", "Light level"), level, &LEVELS, |v| format!("{v} %"));
         }
     }
 
     fn func_info(ui: &mut egui::Ui) {
-        widgets::info(ui, "Ausgegraute Funktionen musst du zuerst einrichten (z. B. Lichtszenen oder Tunable White). Dimmen, wärmer und kühler wirken, solange du den Taster gedrückt hältst.");
+        widgets::info(ui, tr("Ausgegraute Funktionen musst du zuerst einrichten (z. B. Lichtszenen oder Tunable White). Dimmen, wärmer und kühler wirken, solange du den Taster gedrückt hältst.", "Greyed-out functions must be set up first (e.g. light scenes or Tunable White). Dimming, warmer and cooler act as long as you hold the button."));
     }
 
     /// Zone part of a comfort function page; returns the CFG mode.
     fn zone_part(ui: &mut egui::Ui, c: &PageCtx, draft: &mut Draft, relay: bool, title_text: &str) -> CfgMode {
         widgets::section(ui, title_text);
         if broadcast(c) {
-            fixed_row(ui, "Broadcast");
+            fixed_row(ui, tr("Broadcast", "Broadcast"));
             return CfgMode::Broadcast;
         }
         let forced = forces_all(draft.f1) || (draft.switch && forces_all(draft.f2));
@@ -901,14 +906,14 @@ impl ButtonPages {
         let list = push_button_funcs(&a);
         let mut mode = CfgMode::Zones;
         body(ui, "bwpush", 80.0, |ui| {
-            widgets::section(ui, "Aktion beim Drücken");
+            widgets::section(ui, tr("Aktion beim Drücken", "Action on press"));
             func_list(ui, &mut self.draft.f1, &list, false);
             Self::sub_pickers(ui, c.data, self.draft.f1, &mut self.draft.scene1, &mut self.draft.level1, "wp");
             Self::func_info(ui);
-            mode = Self::zone_part(ui, c, &mut self.draft, true, "Dieser Taster steuert");
+            mode = Self::zone_part(ui, c, &mut self.draft, true, tr("Dieser Taster steuert", "This button controls"));
         });
         let rec = self.record(c, mode, true);
-        if widgets::done_button(ui, "Fertig", free && rec.is_some()) {
+        if widgets::done_button(ui, tr("Fertig", "Done"), free && rec.is_some()) {
             if let Some(pb) = rec {
                 let mut d = c.data.clone();
                 d.set_wired_pb(k, pb);
@@ -921,12 +926,12 @@ impl ButtonPages {
     fn p_wired_switch1(&mut self, ui: &mut egui::Ui, c: &mut PageCtx, k: usize) {
         let list = switch_funcs(&avail(c.data));
         body(ui, "bws1", 80.0, |ui| {
-            widgets::section(ui, "Aktion, wenn der Schalter geschlossen wird");
+            widgets::section(ui, tr("Aktion, wenn der Schalter geschlossen wird", "Action when the switch is closed"));
             func_list(ui, &mut self.draft.f1, &list, true);
             Self::sub_pickers(ui, c.data, self.draft.f1, &mut self.draft.scene1, &mut self.draft.level1, "ws1");
             Self::func_info(ui);
         });
-        if widgets::done_button(ui, "Weiter", true) {
+        if widgets::done_button(ui, tr("Weiter", "Next"), true) {
             if let Some(p) = paired(self.draft.f1) {
                 self.draft.f2 = p;
             } else if paired(self.draft.f2).is_some() {
@@ -945,16 +950,16 @@ impl ButtonPages {
         let mut mode = CfgMode::Zones;
         body(ui, "bws2", 80.0, |ui| {
             let night = matches!(self.draft.f1, Func::NightOn | Func::NightOff);
-            widgets::section(ui, if night { "Funktion bei Deaktivierung" } else { "Aktion, wenn der Schalter geöffnet wird" });
+            widgets::section(ui, if night { tr("Funktion bei Deaktivierung", "Function on deactivation") } else { tr("Aktion, wenn der Schalter geöffnet wird", "Action when the switch is opened") });
             func_list(ui, &mut self.draft.f2, &list, true);
             if pair.is_some() {
-                widgets::info(ui, "Diese Aktion gehört zur Aktion beim Schließen und wird automatisch gewählt.");
+                widgets::info(ui, tr("Diese Aktion gehört zur Aktion beim Schließen und wird automatisch gewählt.", "This action belongs to the action on closing and is chosen automatically."));
             }
             Self::sub_pickers(ui, c.data, self.draft.f2, &mut self.draft.scene2, &mut self.draft.level2, "ws2");
-            mode = Self::zone_part(ui, c, &mut self.draft, true, "Dieser Schalter steuert");
+            mode = Self::zone_part(ui, c, &mut self.draft, true, tr("Dieser Schalter steuert", "This switch controls"));
         });
         let rec = self.record(c, mode, true);
-        if widgets::done_button(ui, "Fertig", free && rec.is_some()) {
+        if widgets::done_button(ui, tr("Fertig", "Done"), free && rec.is_some()) {
             if let Some(pb) = rec {
                 let mut d = c.data.clone();
                 d.set_wired_pb(k, pb);
@@ -970,12 +975,12 @@ impl ButtonPages {
         if !c.data.bit(UC_FUNC1, F1_BLE_PB) {
             body(ui, "bbleempty", 80.0, |ui| {
                 widgets::card(ui, |ui| {
-                    ui.label(RichText::new("Kabellose Taster verwenden").size(19.0).strong());
+                    ui.label(RichText::new(tr("Kabellose Taster verwenden", "Use wireless buttons")).size(19.0).strong());
                     ui.add_space(4.0);
-                    ui.label(RichText::new("Mit batterielosen Bluetooth-Tastern steuerst du das Licht ohne Leitung zum Melder. Tippe auf „Start“, damit der Melder Bluetooth-Taster annimmt.").size(16.0));
+                    ui.label(RichText::new(tr("Mit batterielosen Bluetooth-Tastern steuerst du das Licht ohne Leitung zum Melder. Tippe auf „Start“, damit der Melder Bluetooth-Taster annimmt.", "With batteryless Bluetooth buttons you control the light without a wire to the detector. Tap “Start” so the detector accepts Bluetooth buttons.")).size(16.0));
                 });
             });
-            if widgets::done_button(ui, "Start", free) {
+            if widgets::done_button(ui, tr("Start", "Start"), free) {
                 let mut d = c.data.clone();
                 d.set_bit(UC_FUNC1, F1_BLE_PB, true);
                 self.start(c, "btn:ble-on", Flow::Upload(vec![Block::UserConfig]), d, After::Activated);
@@ -994,25 +999,25 @@ impl ButtonPages {
                     continue;
                 }
                 n += 1;
-                widgets::section(ui, &format!("Bluetooth-Taster {n}"));
-                widgets::info(ui, &format!("Adresse …{}", mac_text(mac)));
+                widgets::section(ui, &trf!("Bluetooth-Taster {n}", "Bluetooth button {n}"));
+                widgets::info(ui, &trf!("Adresse …{}", "Address …{}", mac_text(mac)));
                 ui.add_space(4.0);
                 for input in 0..4 {
                     let pb = c.data.ble_pb(dev, input);
                     if pb == Pb::default() {
                         continue;
                     }
-                    let sub = if kind == Kind::Master230 { v230_ble_summary(pb) } else if kind == Kind::DaliStandard { format!("{} · Alle Zonen", func_short(decode(pb.f1, pb.p1), 0, 0)) } else { pb_summary(pb, bc) };
+                    let sub = if kind == Kind::Master230 { v230_ble_summary(pb) } else if kind == Kind::DaliStandard { format!("{} · {}", func_short(decode(pb.f1, pb.p1), 0, 0), tr("Alle Zonen", "All zones")) } else { pb_summary(pb, bc) };
                     let hl = self.highlighted(&mac, Some(input as u8), c.now);
-                    if list_row(ui, &format!("Bluetooth-Eingang {}", input + 1), &sub, hl) {
+                    if list_row(ui, &trf!("Bluetooth-Eingang {}", "Bluetooth input {}", input + 1), &sub, hl) {
                         open = Some((dev, input, mac, pb));
                     }
                 }
             }
             if n == 0 {
                 widgets::card(ui, |ui| {
-                    ui.label(RichText::new("Noch keine Bluetooth-Taster eingerichtet.").size(17.0));
-                    widgets::info(ui, "Tippe auf „Taster hinzufügen“ und drücke dann den Taster.");
+                    ui.label(RichText::new(tr("Noch keine Bluetooth-Taster eingerichtet.", "No Bluetooth buttons set up yet.")).size(17.0));
+                    widgets::info(ui, tr("Tippe auf „Taster hinzufügen“ und drücke dann den Taster.", "Tap “Add button” and then press the button."));
                 });
             }
         });
@@ -1021,12 +1026,12 @@ impl ButtonPages {
             self.stack.push(Page::BleFunc { dev, input, mac, new: false });
         }
         ui.vertical_centered(|ui| {
-            if any && grey(ui, "Taster identifizieren", free) {
+            if any && grey(ui, tr("Taster identifizieren", "Identify button"), free) {
                 self.learn(c, false, true);
             }
         });
         ui.add_space(8.0);
-        if widgets::done_button(ui, "Taster hinzufügen", free) {
+        if widgets::done_button(ui, tr("Taster hinzufügen", "Add button"), free) {
             self.stack.push(Page::BleAdd);
             self.learn(c, false, false);
         }
@@ -1039,19 +1044,19 @@ impl ButtonPages {
                 if waiting {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label(RichText::new("Drücke jetzt den Taster…").size(20.0).strong());
+                        ui.label(RichText::new(tr("Drücke jetzt den Taster…", "Press the button now…")).size(20.0).strong());
                     });
                     ui.add_space(4.0);
-                    widgets::info(ui, &format!("Der Melder wartet bis zu {LEARN_SECS} Sekunden auf einen Tastendruck."));
+                    widgets::info(ui, &trf!("Der Melder wartet bis zu {LEARN_SECS} Sekunden auf einen Tastendruck.", "The detector waits up to {LEARN_SECS} seconds for a button press."));
                 } else {
-                    ui.label(RichText::new("Bereit zum Einlernen").size(19.0).strong());
-                    widgets::info(ui, "Tippe auf „Start“ und drücke dann kurz die gewünschte Taste.");
+                    ui.label(RichText::new(tr("Bereit zum Einlernen", "Ready to learn")).size(19.0).strong());
+                    widgets::info(ui, tr("Tippe auf „Start“ und drücke dann kurz die gewünschte Taste.", "Tap “Start” and then briefly press the desired key."));
                 }
                 ui.add_space(4.0);
-                widgets::info(ui, if dali { "Der Taster muss am DALI-Bus angeschlossen und gefunden worden sein." } else { "Halte den Taster in die Nähe des Melders." });
+                widgets::info(ui, if dali { tr("Der Taster muss am DALI-Bus angeschlossen und gefunden worden sein.", "The button must be connected to the DALI bus and have been found.") } else { tr("Halte den Taster in die Nähe des Melders.", "Hold the button close to the detector.") });
             });
         });
-        if widgets::done_button(ui, "Start", free) {
+        if widgets::done_button(ui, tr("Start", "Start"), free) {
             self.learn(c, dali, false);
         }
     }
@@ -1071,35 +1076,35 @@ impl ButtonPages {
         let two = ch2_lighting(c);
         let mut mode = CfgMode::Zones;
         body(ui, "bblefunc", 140.0, |ui| {
-            widgets::info(ui, &format!("Taster …{}", mac_text(mac)));
-            widgets::section(ui, "Funktion");
+            widgets::info(ui, &trf!("Taster …{}", "Button …{}", mac_text(mac)));
+            widgets::section(ui, tr("Funktion", "Function"));
             func_list(ui, &mut self.draft.f1, &list, false);
             match kind {
                 Kind::Master230 => {
-                    widgets::section(ui, "Dieser Eingang steuert");
+                    widgets::section(ui, tr("Dieser Eingang steuert", "This input controls"));
                     let mut ch1 = self.draft.cfg & PB_ZONE1 != 0;
-                    if widgets::check_row(ui, &mut ch1, "Kanal 1", true) {
+                    if widgets::check_row(ui, &mut ch1, tr("Kanal 1", "Channel 1"), true) {
                         self.draft.cfg ^= PB_ZONE1;
                     }
                     if two {
                         let mut ch2 = self.draft.cfg & PB_ZONE2 != 0;
-                        if widgets::check_row(ui, &mut ch2, "Kanal 2", true) {
+                        if widgets::check_row(ui, &mut ch2, tr("Kanal 2", "Channel 2"), true) {
                             self.draft.cfg ^= PB_ZONE2;
                         }
                     }
                 }
                 Kind::DaliStandard => {
-                    widgets::section(ui, "Dieser Eingang steuert");
-                    fixed_row(ui, "Alle Zonen");
+                    widgets::section(ui, tr("Dieser Eingang steuert", "This input controls"));
+                    fixed_row(ui, tr("Alle Zonen", "All zones"));
                     mode = CfgMode::Fixed(14);
                 }
                 _ => {
                     if bc {
-                        widgets::info(ui, "Die Funktionen sind ausgegraut, weil sie im Broadcast-Modus nicht geändert werden können.");
+                        widgets::info(ui, tr("Die Funktionen sind ausgegraut, weil sie im Broadcast-Modus nicht geändert werden können.", "The functions are greyed out because they cannot be changed in broadcast mode."));
                     }
                     Self::sub_pickers(ui, c.data, self.draft.f1, &mut self.draft.scene1, &mut self.draft.level1, "ble");
                     Self::func_info(ui);
-                    mode = Self::zone_part(ui, c, &mut self.draft, true, "Dieser Eingang steuert");
+                    mode = Self::zone_part(ui, c, &mut self.draft, true, tr("Dieser Eingang steuert", "This input controls"));
                 }
             }
         });
@@ -1112,12 +1117,12 @@ impl ButtonPages {
             self.record(c, mode, true)
         };
         ui.vertical_centered(|ui| {
-            if !new && grey(ui, "Eingang entfernen", free) {
+            if !new && grey(ui, tr("Eingang entfernen", "Remove input"), free) {
                 self.popup = Some(Popup::RemoveBle { dev, input });
             }
         });
         ui.add_space(8.0);
-        if widgets::done_button(ui, "Fertig", free && rec.is_some()) {
+        if widgets::done_button(ui, tr("Fertig", "Done"), free && rec.is_some()) {
             if let Some(pb) = rec {
                 let mut d = c.data.clone();
                 d.set_ble_pb(dev, mac, input, pb);
@@ -1134,12 +1139,12 @@ impl ButtonPages {
         if modules.is_empty() && !self.dali2_started {
             body(ui, "bd2empty", 80.0, |ui| {
                 widgets::card(ui, |ui| {
-                    ui.label(RichText::new("DALI-2 Taster einrichten").size(19.0).strong());
+                    ui.label(RichText::new(tr("DALI-2 Taster einrichten", "Set up DALI-2 push buttons")).size(19.0).strong());
                     ui.add_space(4.0);
-                    ui.label(RichText::new("Taster-Module am DALI-Bus können Zonen, Lichtszenen und Tunable White steuern. Tippe auf „Start“; falls noch keine Eingabegeräte bekannt sind, sucht der Melder danach.").size(16.0));
+                    ui.label(RichText::new(tr("Taster-Module am DALI-Bus können Zonen, Lichtszenen und Tunable White steuern. Tippe auf „Start“; falls noch keine Eingabegeräte bekannt sind, sucht der Melder danach.", "Push-button modules on the DALI bus can control zones, light scenes and Tunable White. Tap “Start”; if no input devices are known yet, the detector searches for them.")).size(16.0));
                 });
             });
-            if widgets::done_button(ui, "Start", free) {
+            if widgets::done_button(ui, tr("Start", "Start"), free) {
                 if c.data.count_103.0 > 0 || c.data.inputs.iter().any(|(_, t)| is_pb_input(t)) {
                     self.dali2_started = true;
                 } else {
@@ -1154,8 +1159,8 @@ impl ButtonPages {
         body(ui, "bd2list", 140.0, |ui| {
             for (n, &m) in modules.iter().enumerate() {
                 let sa = c.data.dali_pb_sa(m);
-                widgets::section(ui, &format!("DALI-2 Taster-Modul {}", n + 1));
-                widgets::info(ui, &format!("Adresse A{sa}"));
+                widgets::section(ui, &trf!("DALI-2 Taster-Modul {}", "DALI-2 push-button module {}", n + 1));
+                widgets::info(ui, &trf!("Adresse A{sa}", "Address A{sa}"));
                 ui.add_space(4.0);
                 for k in 0..4 {
                     let (pb, inst) = c.data.dali_pb(m, k);
@@ -1163,19 +1168,19 @@ impl ButtonPages {
                         continue;
                     }
                     let hl = self.highlighted(&[sa], Some(inst), c.now);
-                    if list_row(ui, &format!("Eingabe {}", inst + 1), &pb_summary(pb, bc), hl) {
+                    if list_row(ui, &trf!("Eingabe {}", "Input {}", inst + 1), &pb_summary(pb, bc), hl) {
                         open = Some((m, k, sa, inst, pb));
                     }
                 }
             }
             if modules.is_empty() {
                 widgets::card(ui, |ui| {
-                    ui.label(RichText::new("Noch keine DALI-2-Eingänge eingerichtet.").size(17.0));
-                    widgets::info(ui, "Tippe auf „Taster hinzufügen“ und drücke dann eine Taste am DALI-2-Taster.");
+                    ui.label(RichText::new(tr("Noch keine DALI-2-Eingänge eingerichtet.", "No DALI-2 inputs set up yet.")).size(17.0));
+                    widgets::info(ui, tr("Tippe auf „Taster hinzufügen“ und drücke dann eine Taste am DALI-2-Taster.", "Tap “Add button” and then press a key on the DALI-2 push button."));
                 });
             }
             let pbs = c.data.inputs.iter().filter(|(_, t)| is_pb_input(t)).count();
-            widgets::info(ui, &format!("Am Bus gefunden: {} Eingabegeräte, davon {pbs} mit Tastereingängen.", c.data.count_103.0.max(c.data.inputs.len() as u8)));
+            widgets::info(ui, &trf!("Am Bus gefunden: {} Eingabegeräte, davon {pbs} mit Tastereingängen.", "Found on the bus: {} input devices, {pbs} of them with push-button inputs.", c.data.count_103.0.max(c.data.inputs.len() as u8)));
         });
         if let Some((dev, k, sa, instance, pb)) = open {
             self.draft = Draft::from_pb(pb);
@@ -1184,18 +1189,18 @@ impl ButtonPages {
         ui.horizontal(|ui| {
             let w = ui.available_width();
             ui.add_space(((w - 2.0 * 180.0 - 12.0) / 2.0).max(0.0));
-            if grey(ui, "Nach Tastern suchen", free) {
+            if grey(ui, tr("Nach Tastern suchen", "Search for buttons"), free) {
                 self.popup = Some(Popup::AskScan);
             }
             ui.add_space(4.0);
-            if grey(ui, "Taster identifizieren", free && !modules.is_empty()) {
+            if grey(ui, tr("Taster identifizieren", "Identify button"), free && !modules.is_empty()) {
                 self.learn(c, true, true);
             }
         });
         ui.add_space(8.0);
-        if widgets::done_button(ui, "Taster hinzufügen", free) {
+        if widgets::done_button(ui, tr("Taster hinzufügen", "Add button"), free) {
             if dali2_inputs(c.data) >= 16 {
-                self.popup = Some(Popup::Info("Kein freier Platz".into(), "Der Melder unterstützt nur 4 DALI-2-Taster mit höchstens 4 Eingängen pro Gerät.".into()));
+                self.popup = Some(Popup::Info(tr("Kein freier Platz", "No free slot").into(), tr("Der Melder unterstützt nur 4 DALI-2-Taster mit höchstens 4 Eingängen pro Gerät.", "The detector supports only 4 DALI-2 push buttons with up to 4 inputs per device.").into()));
             } else {
                 self.stack.push(Page::Dali2Add);
                 self.learn(c, true, false);
@@ -1212,20 +1217,20 @@ impl ButtonPages {
         self.draft.switch = false;
         let mut mode = CfgMode::Zones;
         body(ui, "bd2func", 140.0, |ui| {
-            widgets::section(ui, "Funktion");
+            widgets::section(ui, tr("Funktion", "Function"));
             func_list(ui, &mut self.draft.f1, &list, false);
             Self::sub_pickers(ui, c.data, self.draft.f1, &mut self.draft.scene1, &mut self.draft.level1, "d2");
             Self::func_info(ui);
-            mode = Self::zone_part(ui, c, &mut self.draft, true, "Dieser DALI-2-Eingang steuert");
+            mode = Self::zone_part(ui, c, &mut self.draft, true, tr("Dieser DALI-2-Eingang steuert", "This DALI-2 input controls"));
         });
         let rec = self.record(c, mode, true);
         ui.vertical_centered(|ui| {
-            if !new && grey(ui, "Eingang entfernen", free) {
+            if !new && grey(ui, tr("Eingang entfernen", "Remove input"), free) {
                 self.popup = Some(Popup::RemoveDali { dev, k, sa });
             }
         });
         ui.add_space(8.0);
-        if widgets::done_button(ui, "Fertig", free && rec.is_some()) {
+        if widgets::done_button(ui, tr("Fertig", "Done"), free && rec.is_some()) {
             if let Some(pb) = rec {
                 let mut d = c.data.clone();
                 d.set_dali_pb(dev, sa, k, pb, instance);
@@ -1244,34 +1249,34 @@ impl ButtonPages {
         let mut open = None;
         body(ui, "brotlist", 140.0, |ui| {
             if !assigned.is_empty() {
-                widgets::section(ui, "Zugewiesen");
+                widgets::section(ui, tr("Zugewiesen", "Assigned"));
             }
             for &(idx, sa, cfg) in &assigned {
-                let zones = if bc { "Alle Leuchten (Broadcast)".to_string() } else { zones_text(cfg) };
-                if list_row(ui, &format!("Drehregler {} (A{sa})", idx + 1), &zones, self.highlighted(&[sa], None, c.now)) {
+                let zones = if bc { tr("Alle Leuchten (Broadcast)", "All luminaires (broadcast)").to_string() } else { zones_text(cfg) };
+                if list_row(ui, &trf!("Drehregler {} (A{sa})", "Rotary {} (A{sa})", idx + 1), &zones, self.highlighted(&[sa], None, c.now)) {
                     open = Some((idx, sa, cfg, false));
                 }
             }
             if !free_ones.is_empty() {
-                widgets::section(ui, "Gefunden, nicht zugewiesen");
+                widgets::section(ui, tr("Gefunden, nicht zugewiesen", "Found, not assigned"));
             }
             for &sa in &free_ones {
-                if list_row(ui, &format!("Drehregler A{sa}"), "Tippe, um ihn zuzuweisen", self.highlighted(&[sa], None, c.now)) {
+                if list_row(ui, &trf!("Drehregler A{sa}", "Rotary A{sa}"), tr("Tippe, um ihn zuzuweisen", "Tap to assign it"), self.highlighted(&[sa], None, c.now)) {
                     open = Some((usize::MAX, sa, 0, true));
                 }
             }
             if assigned.is_empty() && free_ones.is_empty() {
                 widgets::card(ui, |ui| {
-                    ui.label(RichText::new("Keine Drehregler gefunden.").size(17.0));
-                    widgets::info(ui, "Schließe den DALI-2-Drehregler an den Bus an und tippe auf „Nach Drehreglern suchen“.");
+                    ui.label(RichText::new(tr("Keine Drehregler gefunden.", "No rotaries found.")).size(17.0));
+                    widgets::info(ui, tr("Schließe den DALI-2-Drehregler an den Bus an und tippe auf „Nach Drehreglern suchen“.", "Connect the DALI-2 rotary to the bus and tap “Search for rotaries”."));
                 });
             }
-            widgets::info(ui, &format!("{} von 4 Drehreglern zugewiesen.", assigned.len()));
+            widgets::info(ui, &trf!("{} von 4 Drehreglern zugewiesen.", "{} of 4 rotaries assigned.", assigned.len()));
         });
         if let Some((idx, sa, cfg, new)) = open {
             if new {
                 match (0..4).find(|&i| c.data.rotaries[i].0 == 255) {
-                    None => self.popup = Some(Popup::Info("Maximale Anzahl erreicht".into(), "Die maximale Anzahl an Drehreglern beträgt 4.".into())),
+                    None => self.popup = Some(Popup::Info(tr("Maximale Anzahl erreicht", "Maximum reached").into(), tr("Die maximale Anzahl an Drehreglern beträgt 4.", "The maximum number of rotaries is 4.").into())),
                     Some(i) => {
                         let z = zone_bits(c.data);
                         self.draft = Draft { cfg: if bc { 0 } else if z == 0 { PB_ALL_ZONES } else { z }, ..Draft::default() };
@@ -1284,12 +1289,12 @@ impl ButtonPages {
             }
         }
         ui.vertical_centered(|ui| {
-            if !assigned.is_empty() && grey(ui, "Drehregler identifizieren", free) {
+            if !assigned.is_empty() && grey(ui, tr("Drehregler identifizieren", "Identify rotary"), free) {
                 self.learn(c, true, true);
             }
         });
         ui.add_space(8.0);
-        if widgets::done_button(ui, "Nach Drehreglern suchen", free) {
+        if widgets::done_button(ui, tr("Nach Drehreglern suchen", "Search for rotaries"), free) {
             let d = c.data.clone();
             self.start(c, "btn:scan", Flow::Commission { search: 4 }, d, After::RotaryScan);
         }
@@ -1299,21 +1304,26 @@ impl ButtonPages {
         let bc = broadcast(c);
         body(ui, "brotfunc", 140.0, |ui| {
             widgets::card(ui, |ui| {
-                ui.label(RichText::new("Bedienung").size(18.0).strong());
-                for (a, b) in [("Drücken", "EIN/AUS"), ("Drehen", "Dimmen hoch/runter"), ("1 s drücken", "Modus wärmer/kühler"), ("12 s drücken", "Zurück zur Standard-Tageslichtsteuerung")] {
+                ui.label(RichText::new(tr("Bedienung", "Operation")).size(18.0).strong());
+                for (a, b) in [
+                    (tr("Drücken", "Press"), tr("EIN/AUS", "ON/OFF")),
+                    (tr("Drehen", "Turn"), tr("Dimmen hoch/runter", "Dim up/down")),
+                    (tr("1 s drücken", "Press 1 s"), tr("Modus wärmer/kühler", "Mode warmer/cooler")),
+                    (tr("12 s drücken", "Press 12 s"), tr("Zurück zur Standard-Tageslichtsteuerung", "Back to standard daylight control")),
+                ] {
                     ui.horizontal(|ui| {
                         ui.add_sized([150.0, 22.0], egui::Label::new(RichText::new(a).size(16.0).color(MUTED())));
                         ui.label(RichText::new(b).size(16.0));
                     });
                 }
             });
-            widgets::section(ui, "Diese Taste steuert");
+            widgets::section(ui, tr("Diese Taste steuert", "This key controls"));
             if bc {
-                fixed_row(ui, "Alle Leuchten (Broadcast)");
+                fixed_row(ui, tr("Alle Leuchten (Broadcast)", "All luminaires (broadcast)"));
             } else {
                 let all = zone_bits(c.data);
                 let mut on = all != 0 && self.draft.cfg & all == all;
-                if widgets::check_row(ui, &mut on, "Alle Zonen", all != 0) {
+                if widgets::check_row(ui, &mut on, tr("Alle Zonen", "All zones"), all != 0) {
                     self.draft.cfg = if on { self.draft.cfg | all } else { self.draft.cfg & !all };
                 }
                 zone_checks(ui, &mut self.draft.cfg, c.data, false, false);
@@ -1321,12 +1331,12 @@ impl ButtonPages {
         });
         let cfg = if bc { 0 } else { self.draft.cfg & offered_bits(c.data, false) };
         ui.vertical_centered(|ui| {
-            if !new && grey(ui, "Zuweisung aufheben", free) {
+            if !new && grey(ui, tr("Zuweisung aufheben", "Remove assignment"), free) {
                 self.popup = Some(Popup::RemoveRotary { idx, sa, cfg: c.data.rotaries[idx.min(3)].1 });
             }
         });
         ui.add_space(8.0);
-        if widgets::done_button(ui, "Fertig", free && (bc || cfg != 0)) {
+        if widgets::done_button(ui, tr("Fertig", "Done"), free && (bc || cfg != 0)) {
             let d = c.data.clone();
             let n = self.keep(|p| *p == Page::RotaryList);
             self.start(c, "btn:rotary", Flow::Rotary { idx: idx as u8, sa, cfg }, d, After::Pop(n));
@@ -1339,18 +1349,18 @@ impl ButtonPages {
         let Some(p) = self.popup.clone() else { return };
         let (t, text, primary): (String, String, Option<&str>) = match &p {
             Popup::Info(t, m) => (t.clone(), m.clone(), None),
-            Popup::RemoveBle { .. } => ("Eingang entfernen".into(), "Möchtest du diesen Bluetooth-Eingang entfernen?".into(), Some("Entfernen")),
-            Popup::RemoveDali { .. } => ("Eingang entfernen".into(), "Möchtest du diesen DALI-2-Eingang entfernen?".into(), Some("Entfernen")),
-            Popup::RemoveRotary { .. } => ("Zuweisung aufheben".into(), "Möchtest du die Zuweisung dieses Drehreglers aufheben?".into(), Some("Aufheben")),
-            Popup::AskScan => ("Neuen DALI-2-Taster hinzugefügt?".into(), "Hast du einen neuen DALI-2-Taster an den Bus angeschlossen? Dann sucht der Melder jetzt nach neuen Eingabegeräten. Das dauert etwas.".into(), Some("Suchen")),
+            Popup::RemoveBle { .. } => (tr("Eingang entfernen", "Remove input").into(), tr("Möchtest du diesen Bluetooth-Eingang entfernen?", "Do you want to remove this Bluetooth input?").into(), Some(tr("Entfernen", "Remove"))),
+            Popup::RemoveDali { .. } => (tr("Eingang entfernen", "Remove input").into(), tr("Möchtest du diesen DALI-2-Eingang entfernen?", "Do you want to remove this DALI-2 input?").into(), Some(tr("Entfernen", "Remove"))),
+            Popup::RemoveRotary { .. } => (tr("Zuweisung aufheben", "Remove assignment").into(), tr("Möchtest du die Zuweisung dieses Drehreglers aufheben?", "Do you want to remove the assignment of this rotary?").into(), Some(tr("Aufheben", "Remove"))),
+            Popup::AskScan => (tr("Neuen DALI-2-Taster hinzugefügt?", "Added a new DALI-2 push button?").into(), tr("Hast du einen neuen DALI-2-Taster an den Bus angeschlossen? Dann sucht der Melder jetzt nach neuen Eingabegeräten. Das dauert etwas.", "Did you connect a new DALI-2 push button to the bus? The detector will now search for new input devices. This takes a moment.").into(), Some(tr("Suchen", "Search"))),
             Popup::NoneFound { again } => (
-                "Keine DALI-2 Taster gefunden".into(),
+                tr("Keine DALI-2 Taster gefunden", "No DALI-2 push buttons found").into(),
                 if *again {
-                    "Es wurden wieder keine Taster gefunden. Prüfe die Verdrahtung. Du kannst auch alle DALI-2-Eingänge im Melder löschen und neu suchen – dabei gehen deren Einstellungen verloren.".into()
+                    tr("Es wurden wieder keine Taster gefunden. Prüfe die Verdrahtung. Du kannst auch alle DALI-2-Eingänge im Melder löschen und neu suchen – dabei gehen deren Einstellungen verloren.", "No buttons were found again. Check the wiring. You can also delete all DALI-2 inputs in the detector and search again – their settings will be lost.").into()
                 } else {
-                    "Prüfe, ob der Taster richtig am DALI-Bus angeschlossen ist, und suche erneut.".into()
+                    tr("Prüfe, ob der Taster richtig am DALI-Bus angeschlossen ist, und suche erneut.", "Check that the button is correctly connected to the DALI bus, then search again.").into()
                 },
-                Some("Erneut suchen"),
+                Some(tr("Erneut suchen", "Search again")),
             ),
         };
         let mut choice: Option<u8> = None;
@@ -1367,10 +1377,10 @@ impl ButtonPages {
                     }
                 }
                 Some(label) => {
-                    if grey(ui, "Abbrechen", true) {
+                    if grey(ui, tr("Abbrechen", "Cancel"), true) {
                         choice = Some(0);
                     }
-                    if matches!(p, Popup::NoneFound { again: true }) && grey(ui, "Alles löschen", free) {
+                    if matches!(p, Popup::NoneFound { again: true }) && grey(ui, tr("Alles löschen", "Delete all"), free) {
                         choice = Some(2);
                     }
                     if ui.add_enabled(free, pill(label)).clicked() {
@@ -1446,37 +1456,37 @@ impl Pages for ButtonPages {
         let card = |icon: Icon, t: &str, lines: Vec<String>, key: &str| Card { icon, title: t.to_string(), lines, key: key.to_string() };
         let ble_line = || {
             if !d.bit(UC_FUNC1, F1_BLE_PB) {
-                "Nicht eingeschaltet".to_string()
+                tr("Nicht eingeschaltet", "Not switched on").to_string()
             } else {
                 match d.ble_count() {
-                    0 => "Keine Taster".to_string(),
-                    n => format!("{n} Taster"),
+                    0 => tr("Keine Taster", "No buttons").to_string(),
+                    n => trf!("{n} Taster", "{n} buttons"),
                 }
             }
         };
-        let timing = || card(Icon::Clock, "Tastverzögerung", vec![hold_text(d.u16(UC_T_LP))], "btn:timing");
+        let timing = || card(Icon::Clock, tr("Tastverzögerung", "Press delay"), vec![hold_text(d.u16(UC_T_LP))], "btn:timing");
         let mut v = Vec::new();
         match c.model.kind {
             Kind::Master230 => {
                 let two = ch2_lighting(c);
                 let t1 = d.wired_pb(0);
-                let b1 = if t1.f1 == FN_ONLY_ON { "Nur EIN schalten" } else { "EIN/AUS schalten" };
-                v.push(card(Icon::Button, "Taster T1", vec![format!("{b1} · {}", if two { channels_text(t1.cfg | PB_ZONE1) } else { "Kanal 1".into() })], "btn:t1"));
+                let b1 = if t1.f1 == FN_ONLY_ON { tr("Nur EIN schalten", "Switch ON only") } else { tr("EIN/AUS schalten", "Switch ON/OFF") };
+                v.push(card(Icon::Button, tr("Taster T1", "Push button T1"), vec![format!("{b1} · {}", if two { channels_text(t1.cfg | PB_ZONE1) } else { tr("Kanal 1", "Channel 1").into() })], "btn:t1"));
                 if two {
                     let t2 = d.wired_pb(1);
-                    let b2 = if t2.f1 == FN_ONLY_ON { "Nur EIN schalten" } else { "EIN/AUS schalten" };
-                    v.push(card(Icon::Button, "Taster T2", vec![format!("{b2} · Kanal 2")], "btn:t2"));
+                    let b2 = if t2.f1 == FN_ONLY_ON { tr("Nur EIN schalten", "Switch ON only") } else { tr("EIN/AUS schalten", "Switch ON/OFF") };
+                    v.push(card(Icon::Button, tr("Taster T2", "Push button T2"), vec![format!("{b2} · {}", tr("Kanal 2", "Channel 2"))], "btn:t2"));
                 }
                 if ble_shown(c) {
-                    v.push(card(Icon::Link, "Bluetooth-Taster", vec![ble_line()], "btn:ble"));
+                    v.push(card(Icon::Link, tr("Bluetooth-Taster", "Bluetooth buttons"), vec![ble_line()], "btn:ble"));
                 }
             }
             Kind::DaliStandard => {
                 let t1 = d.wired_pb(0);
-                let b1 = if t1.f1 == FN_ONLY_ON { "Nur EIN + Dimmen" } else { "EIN/AUS + Dimmen" };
-                v.push(card(Icon::Button, "Taster T1", vec![format!("{b1} · Alle Zonen")], "btn:t1"));
+                let b1 = if t1.f1 == FN_ONLY_ON { tr("Nur EIN + Dimmen", "ON only + dim") } else { tr("EIN/AUS + Dimmen", "ON/OFF + dim") };
+                v.push(card(Icon::Button, tr("Taster T1", "Push button T1"), vec![format!("{b1} · {}", tr("Alle Zonen", "All zones"))], "btn:t1"));
                 if ble_shown(c) {
-                    v.push(card(Icon::Link, "Bluetooth-Taster", vec![ble_line()], "btn:ble"));
+                    v.push(card(Icon::Link, tr("Bluetooth-Taster", "Bluetooth buttons"), vec![ble_line()], "btn:ble"));
                 }
                 v.push(timing());
             }
@@ -1484,15 +1494,15 @@ impl Pages for ButtonPages {
                 let bc = broadcast(c);
                 let mut lines: Vec<String> = (0..4).filter(|&k| d.wired_pb(k).f1 != FN_NONE || d.wired_pb(k).cfg & PB_SWITCH != 0).map(|k| format!("T{}: {}", k + 1, pb_summary(d.wired_pb(k), bc))).collect();
                 if lines.is_empty() {
-                    lines.push("Keine Eingänge belegt".into());
+                    lines.push(tr("Keine Eingänge belegt", "No inputs assigned").into());
                 }
-                v.push(card(Icon::Button, "230V Tastereingänge", lines, "btn:wired"));
-                v.push(card(Icon::Link, "Bluetooth-Eingänge", vec![ble_line()], "btn:ble"));
+                v.push(card(Icon::Button, tr("230V Tastereingänge", "230V button inputs"), lines, "btn:wired"));
+                v.push(card(Icon::Link, tr("Bluetooth-Eingänge", "Bluetooth inputs"), vec![ble_line()], "btn:ble"));
                 let mods = (0..4).filter(|&m| d.dali_pb_sa(m) != 255).count();
-                let line = if mods == 0 { "Keine Taster".to_string() } else { format!("{mods} Taster · {} Eingänge", dali2_inputs(d)) };
-                v.push(card(Icon::Button, "DALI-2 Taster", vec![line], "btn:dali2"));
+                let line = if mods == 0 { tr("Keine Taster", "No buttons").to_string() } else { trf!("{mods} Taster · {} Eingänge", "{mods} buttons · {} inputs", dali2_inputs(d)) };
+                v.push(card(Icon::Button, tr("DALI-2 Taster", "DALI-2 push buttons"), vec![line], "btn:dali2"));
                 if d.fw_at_least(234) {
-                    v.push(card(Icon::Sliders, "DALI-2-Drehregler", vec![format!("{} Drehregler", rotary_count(d))], "btn:rotary"));
+                    v.push(card(Icon::Sliders, tr("DALI-2-Drehregler", "DALI-2 rotaries"), vec![trf!("{} Drehregler", "{} rotaries", rotary_count(d))], "btn:rotary"));
                 }
                 v.push(timing());
             }

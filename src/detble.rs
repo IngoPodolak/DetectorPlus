@@ -5,6 +5,7 @@
 
 use crate::bootloader::{self, Link};
 use crate::detector::Kind;
+use crate::i18n::tr;
 use crate::fwupdate::FwImages;
 use crate::niko::*;
 use btleplug::api::{Central, CharPropFlags, Characteristic, Peripheral as _, ValueNotification, WriteType};
@@ -33,11 +34,11 @@ pub struct Session {
 pub fn check_set(r: &[u8]) -> Result<(), String> {
     match r.first() {
         Some(0) => Ok(()),
-        Some(1) => Err("Der Melder lehnt einen Wert ab (NACK_RANGE_CHECK).".into()),
-        Some(2) => Err("Speicherfehler im Melder (NACK_NVM).".into()),
-        Some(3) => Err("Falsche Telegrammlänge (NACK_FRAME_SIZE_ERROR).".into()),
-        Some(4) => Err("Nur in der Einschaltphase erlaubt (NACK_OPENPERIOD).".into()),
-        _ => Err("Unbekannte Antwort des Melders.".into()),
+        Some(1) => Err(tr("Der Melder lehnt einen Wert ab (NACK_RANGE_CHECK).", "The detector rejects a value (NACK_RANGE_CHECK).").into()),
+        Some(2) => Err(tr("Speicherfehler im Melder (NACK_NVM).", "Memory error in the detector (NACK_NVM).").into()),
+        Some(3) => Err(tr("Falsche Telegrammlänge (NACK_FRAME_SIZE_ERROR).", "Wrong telegram length (NACK_FRAME_SIZE_ERROR).").into()),
+        Some(4) => Err(tr("Nur in der Einschaltphase erlaubt (NACK_OPENPERIOD).", "Only allowed during the power-on phase (NACK_OPENPERIOD).").into()),
+        _ => Err(tr("Unbekannte Antwort des Melders.", "Unknown reply from the detector.").into()),
     }
 }
 
@@ -111,7 +112,7 @@ fn wt(c: &Characteristic) -> WriteType {
 /// Connect (10 s, 3 tries, 500 ms apart), find the app service or the boot
 /// service, take the first writable and the first notifying characteristic.
 pub async fn open(central: &Adapter, id: &PeripheralId) -> Result<Session, String> {
-    let p = central.peripheral(id).await.map_err(|e| format!("Melder nicht gefunden: {e}"))?;
+    let p = central.peripheral(id).await.map_err(|e| trf!("Melder nicht gefunden: {e}", "Detector not found: {e}"))?;
     let mut last = String::new();
     let mut ok = p.is_connected().await.unwrap_or(false);
     // Android: a connection left over from before may no longer deliver
@@ -128,40 +129,40 @@ pub async fn open(central: &Adapter, id: &PeripheralId) -> Result<Session, Strin
         match tokio::time::timeout(Duration::from_millis(CONNECT_TIMEOUT_MS), p.connect()).await {
             Ok(Ok(())) => ok = true,
             Ok(Err(e)) => last = e.to_string(),
-            Err(_) => last = "Zeitüberschreitung".into(),
+            Err(_) => last = tr("Zeitüberschreitung", "Timeout").into(),
         }
         if !ok {
             tokio::time::sleep(Duration::from_millis(500)).await;
         }
     }
     if !ok {
-        return Err(format!("Verbinden fehlgeschlagen: {last}"));
+        return Err(trf!("Verbinden fehlgeschlagen: {last}", "Connecting failed: {last}"));
     }
     // with time limits: a step the system never answers must not hang the update
     tokio::time::timeout(Duration::from_secs(15), p.discover_services())
         .await
-        .map_err(|_| "Dienste des Melders nicht gefunden (Zeitüberschreitung)".to_string())?
+        .map_err(|_| tr("Dienste des Melders nicht gefunden (Zeitüberschreitung)", "Detector services not found (timeout)").to_string())?
         .map_err(|e| e.to_string())?;
     let chars: Vec<Characteristic> = p.characteristics().into_iter().collect();
     let app: Vec<&Characteristic> = chars.iter().filter(|c| c.service_uuid == crate::protocol::DETECTOR_SERVICE).collect();
     let (set, boot) = if !app.is_empty() { (app, false) } else { (chars.iter().filter(|c| c.service_uuid == BOOT_SERVICE).collect(), true) };
     if set.is_empty() {
         let _ = tokio::time::timeout(Duration::from_secs(5), p.disconnect()).await;
-        return Err("Das Gerät hat keinen Melder-Dienst.".into());
+        return Err(tr("Das Gerät hat keinen Melder-Dienst.", "The device has no detector service.").into());
     }
-    let w = set.iter().find(|c| c.properties.intersects(CharPropFlags::WRITE | CharPropFlags::WRITE_WITHOUT_RESPONSE)).map(|c| (*c).clone()).ok_or("Kein Schreibkanal am Melder.")?;
-    let n = set.iter().find(|c| c.properties.intersects(CharPropFlags::NOTIFY | CharPropFlags::INDICATE)).map(|c| (*c).clone()).ok_or("Kein Antwortkanal am Melder.")?;
+    let w = set.iter().find(|c| c.properties.intersects(CharPropFlags::WRITE | CharPropFlags::WRITE_WITHOUT_RESPONSE)).map(|c| (*c).clone()).ok_or(tr("Kein Schreibkanal am Melder.", "No write channel on the detector."))?;
+    let n = set.iter().find(|c| c.properties.intersects(CharPropFlags::NOTIFY | CharPropFlags::INDICATE)).map(|c| (*c).clone()).ok_or(tr("Kein Antwortkanal am Melder.", "No reply channel on the detector."))?;
     let notes = p.notifications().await.map_err(|e| e.to_string())?;
     tokio::time::timeout(Duration::from_secs(10), p.subscribe(&n))
         .await
-        .map_err(|_| "Antwortkanal des Melders nicht bereit (Zeitüberschreitung)".to_string())?
+        .map_err(|_| tr("Antwortkanal des Melders nicht bereit (Zeitüberschreitung)", "Detector reply channel not ready (timeout)").to_string())?
         .map_err(|e| e.to_string())?;
     Ok(Session { p, w, notes, boot, pending: Vec::new() })
 }
 
 impl Session {
     async fn send(&mut self, bytes: &[u8]) -> Result<(), String> {
-        tokio::time::timeout(Duration::from_millis(4000), self.p.write(&self.w, bytes, wt(&self.w))).await.map_err(|_| "Zeitüberschreitung beim Senden".to_string())?.map_err(|e| e.to_string())
+        tokio::time::timeout(Duration::from_millis(4000), self.p.write(&self.w, bytes, wt(&self.w))).await.map_err(|_| tr("Zeitüberschreitung beim Senden", "Timeout while sending").to_string())?.map_err(|e| e.to_string())
     }
 
     /// Throw away notifications already waiting (late answers to an earlier
@@ -199,7 +200,7 @@ impl Session {
 
     pub async fn request_t(&mut self, ty: u16, payload: &[u8], reply: Option<u16>, ms: u64, tries: u32) -> Result<Vec<u8>, String> {
         let t = telegram(ty, payload);
-        let mut err = String::from("keine Antwort");
+        let mut err = String::from(tr("keine Antwort", "no reply"));
         for _ in 0..tries.max(1) {
             match self.send(&t).await {
                 Ok(()) => {
@@ -212,7 +213,7 @@ impl Session {
             }
             tokio::time::sleep(Duration::from_millis(RETRY_DELAY_MS)).await;
         }
-        Err(format!("Melder antwortet nicht auf Telegramm {ty} ({err})"))
+        Err(trf!("Melder antwortet nicht auf Telegramm {ty} ({err})", "Detector does not answer telegram {ty} ({err})"))
     }
 
     /// Login (16 -> 17), then the PIN check (305 -> 306) when one is given.
@@ -220,12 +221,12 @@ impl Session {
         let r = self.request(T_LOGIN, &LOGIN_VALUE.to_le_bytes(), Some(T_LOGIN + 1)).await?;
         match r.first() {
             Some(1) | Some(2) | Some(3) => {}
-            _ => return Err("Der Melder lehnt die Anmeldung ab.".into()),
+            _ => return Err(tr("Der Melder lehnt die Anmeldung ab.", "The detector rejects the login.").into()),
         }
         if let Some(pin) = pin {
             let r = self.request(T_CHECK_PIN, &pin.to_le_bytes(), Some(T_CHECK_PIN + 1)).await?;
             if r.first() != Some(&0) {
-                return Err("Falscher PIN-Code.".into());
+                return Err(tr("Falscher PIN-Code.", "Wrong PIN code.").into());
             }
         }
         Ok(())
@@ -246,7 +247,7 @@ impl Session {
         let _ = self.request(T_GET_PROFILE, &[], Some(T_GET_PROFILE + 1)).await;
         let config = self.request(T_GET_USER_CONFIG, &[], Some(T_GET_USER_CONFIG + 1)).await?;
         if config.len() < USER_CONFIG_LEN {
-            return Err(format!("Einstellungen unvollständig empfangen ({} Bytes)", config.len()));
+            return Err(trf!("Einstellungen unvollständig empfangen ({} Bytes)", "Settings received incompletely ({} bytes)", config.len()));
         }
         Ok(DetInfo { sw_text, app, boot, actor, config })
     }
@@ -256,11 +257,11 @@ impl Session {
         let r = self.request(ty, payload, Some(ty + 1)).await?;
         match r.first() {
             Some(0) => Ok(()),
-            Some(1) => Err("Der Melder lehnt einen Wert ab (NACK_RANGE_CHECK).".into()),
-            Some(2) => Err("Speicherfehler im Melder (NACK_NVM).".into()),
-            Some(3) => Err("Falsche Telegrammlänge (NACK_FRAME_SIZE_ERROR).".into()),
-            Some(4) => Err("Nur in der Einschaltphase erlaubt (NACK_OPENPERIOD).".into()),
-            _ => Err("Unbekannte Antwort des Melders.".into()),
+            Some(1) => Err(tr("Der Melder lehnt einen Wert ab (NACK_RANGE_CHECK).", "The detector rejects a value (NACK_RANGE_CHECK).").into()),
+            Some(2) => Err(tr("Speicherfehler im Melder (NACK_NVM).", "Memory error in the detector (NACK_NVM).").into()),
+            Some(3) => Err(tr("Falsche Telegrammlänge (NACK_FRAME_SIZE_ERROR).", "Wrong telegram length (NACK_FRAME_SIZE_ERROR).").into()),
+            Some(4) => Err(tr("Nur in der Einschaltphase erlaubt (NACK_OPENPERIOD).", "Only allowed during the power-on phase (NACK_OPENPERIOD).").into()),
+            _ => Err(tr("Unbekannte Antwort des Melders.", "Unknown reply from the detector.").into()),
         }
     }
 
@@ -286,7 +287,7 @@ struct BootLink<'a>(&'a mut Session);
 impl Link for BootLink<'_> {
     async fn xfer(&mut self, packet: Vec<u8>, reply: bool) -> Result<Vec<u8>, String> {
         let cmd = packet.get(1).copied().unwrap_or(0);
-        let mut why = String::from("keine Antwort");
+        let mut why = String::from(tr("keine Antwort", "no reply"));
         for _ in 0..3 {
             self.0.drain();
             match self.0.send(&packet).await {
@@ -297,13 +298,13 @@ impl Link for BootLink<'_> {
                     if let Some(r) = self.0.wait(1000, |d| is_boot_frame(d).then(|| d.to_vec())).await {
                         return Ok(r);
                     }
-                    why = "keine Antwort".into();
+                    why = tr("keine Antwort", "no reply").into();
                 }
-                Err(e) => why = format!("Senden fehlgeschlagen: {e}"),
+                Err(e) => why = trf!("Senden fehlgeschlagen: {e}", "Sending failed: {e}"),
             }
             tokio::time::sleep(Duration::from_millis(500)).await;
         }
-        Err(format!("Bootloader antwortet nicht (Befehl {cmd:02X}, {why})"))
+        Err(trf!("Bootloader antwortet nicht (Befehl {cmd:02X}, {why})", "Bootloader does not answer (command {cmd:02X}, {why})"))
     }
 }
 
@@ -335,7 +336,7 @@ pub fn plan(kind: Kind, v: &crate::fwupdate::BundleVersions, app: &str, boot: &s
     let need_actor = actor_v.as_ref().map(|a| in_boot || is_newer(a, actor)).unwrap_or(false);
     let mut out = Vec::new();
     let new_order = app_v.trim_start_matches(|c: char| c.is_ascii_alphabetic()).parse::<u32>().map(|n| n >= 218).unwrap_or(true);
-    let actor_entry = || (crate::fwupdate::BundleVersions::actor_tag(kind).unwrap_or(""), "Aktor".to_string());
+    let actor_entry = || (crate::fwupdate::BundleVersions::actor_tag(kind).unwrap_or(""), tr("Aktor", "Actor").to_string());
     if need_actor && !new_order {
         out.push(actor_entry());
     }
@@ -343,7 +344,7 @@ pub fn plan(kind: Kind, v: &crate::fwupdate::BundleVersions, app: &str, boot: &s
         out.push(("BL1", "Bootloader".to_string()));
     }
     if need_app {
-        out.push((crate::fwupdate::BundleVersions::app_tag(kind), "Anwendung".to_string()));
+        out.push((crate::fwupdate::BundleVersions::app_tag(kind), tr("Anwendung", "Application").to_string()));
     }
     if need_actor && new_order {
         out.push(actor_entry());
@@ -356,9 +357,9 @@ pub async fn run_update(central: Adapter, job: FwJob, send: impl Fn(FwEvent) + S
     let progress = |step: &str, frac: f32| send(FwEvent::Progress { mac: mac.clone(), step: step.into(), frac });
     let result = update_inner(&central, &job, &progress, &send).await;
     let line = match &result {
-        Ok((app, _)) => format!("Update fertig, Anwendung jetzt {app}"),
-        Err(e) if e == "BEREITS_AKTUELL" => "Bereits aktuell".to_string(),
-        Err(e) => format!("Fehler: {e}"),
+        Ok((app, _)) => trf!("Update fertig, Anwendung jetzt {app}", "Update done, application now {app}"),
+        Err(e) if e == "BEREITS_AKTUELL" => tr("Bereits aktuell", "Already up to date").to_string(),
+        Err(e) => trf!("Fehler: {e}", "Error: {e}"),
     };
     send(FwEvent::Log { mac: job.mac.clone(), line });
     match result {
@@ -375,7 +376,7 @@ async fn reopen(central: &Adapter, id: &PeripheralId, log: &(dyn Fn(String) + Sy
         match open(central, id).await {
             Ok(s) => return Ok(s),
             Err(e) => {
-                log(format!("Verbinden (Runde {}) fehlgeschlagen: {e}", round + 1));
+                log(trf!("Verbinden (Runde {}) fehlgeschlagen: {e}", "Connecting (round {}) failed: {e}", round + 1));
                 last = e;
                 tokio::time::sleep(Duration::from_secs(5)).await;
             }
@@ -386,9 +387,9 @@ async fn reopen(central: &Adapter, id: &PeripheralId, log: &(dyn Fn(String) + Sy
 
 async fn update_inner(central: &Adapter, job: &FwJob, progress: &(dyn Fn(&str, f32) + Sync), send: &(dyn Fn(FwEvent) + Sync)) -> Result<(String, Option<String>), String> {
     let log = |line: String| send(FwEvent::Log { mac: job.mac.clone(), line });
-    progress("Verbinden", 0.0);
+    progress(tr("Verbinden", "Connecting"), 0.0);
     let mut s = reopen(central, &job.id, &log).await?;
-    log(format!("Verbunden{}", if s.boot { " (Melder im Bootloader)" } else { "" }));
+    log(format!("{}{}", tr("Verbunden", "Connected"), if s.boot { tr(" (Melder im Bootloader)", " (detector in bootloader)") } else { "" }));
     let in_boot = s.boot;
     let (mut app, mut boot, mut actor, mut saved) = (String::new(), String::new(), String::new(), None);
     if !in_boot {
@@ -400,12 +401,13 @@ async fn update_inner(central: &Adapter, job: &FwJob, progress: &(dyn Fn(&str, f
         saved = s.request(T_GET_USER_CONFIG, &[], Some(T_GET_USER_CONFIG + 1)).await.ok().filter(|c| c.len() >= USER_CONFIG_LEN);
     }
     let phases = plan(job.kind, &job.images.versions, &app, &boot, &actor, in_boot);
-    log(format!(
+    log(trf!(
         "Melder: Anwendung {} · Bootloader {} · Aktor {} → Schritte: {}",
+        "Detector: application {} · bootloader {} · actor {} → steps: {}",
         if app.is_empty() { "?" } else { &app },
         if boot.is_empty() { "?" } else { &boot },
         if actor.is_empty() { "-" } else { &actor },
-        if phases.is_empty() { "keine".to_string() } else { phases.iter().map(|p| format!("{} ({})", p.1, p.0)).collect::<Vec<_>>().join(", ") }
+        if phases.is_empty() { tr("keine", "none").to_string() } else { phases.iter().map(|p| format!("{} ({})", p.1, p.0)).collect::<Vec<_>>().join(", ") }
     ));
     if phases.is_empty() {
         s.close().await;
@@ -413,9 +415,9 @@ async fn update_inner(central: &Adapter, job: &FwJob, progress: &(dyn Fn(&str, f
     }
     let n = phases.len() as f32;
     for (k, (tag, label)) in phases.iter().enumerate() {
-        let (name, text) = job.images.image(tag).ok_or_else(|| format!("Datei {tag} fehlt im Firmware-Paket"))?;
+        let (name, text) = job.images.image(tag).ok_or_else(|| trf!("Datei {tag} fehlt im Firmware-Paket", "File {tag} is missing in the firmware package"))?;
         let base = k as f32 / n;
-        let is_actor = *label == "Aktor";
+        let is_actor = Some(*tag) == crate::fwupdate::BundleVersions::actor_tag(job.kind);
         if is_actor {
             // actor: tunnel through the running detector application
             if s.boot {
@@ -423,7 +425,7 @@ async fn update_inner(central: &Adapter, job: &FwJob, progress: &(dyn Fn(&str, f
                 tokio::time::sleep(Duration::from_secs(10)).await;
                 s = reopen(central, &job.id, &log).await?;
             }
-            log(format!("{label}: über den Melder übertragen"));
+            log(trf!("{label}: über den Melder übertragen", "{label}: transfer through the detector"));
             s.login(job.pin).await?;
             let mut in_actor_boot = false;
             for _ in 0..3 {
@@ -437,48 +439,48 @@ async fn update_inner(central: &Adapter, job: &FwJob, progress: &(dyn Fn(&str, f
                 }
             }
             if !in_actor_boot {
-                return Err("Der Aktor wechselt nicht in den Bootloader.".into());
+                return Err(tr("Der Aktor wechselt nicht in den Bootloader.", "The actor does not switch to the bootloader.").into());
             }
-            progress(&format!("{label} übertragen"), base);
-            bootloader::program(name, text, None, bootloader::ACTOR_MAX_TRANSFER, &mut ActorLink(&mut s), |f| progress(&format!("{label} übertragen"), base + f / n)).await.map_err(|e| format!("{label}: {e}"))?;
+            progress(&trf!("{label} übertragen", "{label}: transferring"), base);
+            bootloader::program(name, text, None, bootloader::ACTOR_MAX_TRANSFER, &mut ActorLink(&mut s), |f| progress(&trf!("{label} übertragen", "{label}: transferring"), base + f / n)).await.map_err(|e| format!("{label}: {e}"))?;
         } else {
             let mut attempt = 1;
             loop {
                 if !s.boot {
-                    progress(&format!("{label}: Bootloader starten"), base);
-                    log(format!("{label}: Melder in den Bootloader schalten"));
+                    progress(&trf!("{label}: Bootloader starten", "{label}: starting bootloader"), base);
+                    log(trf!("{label}: Melder in den Bootloader schalten", "{label}: switching the detector to the bootloader"));
                     let _ = s.request(T_JUMP_TO_BOOT, &[1], None).await;
                     s.close().await;
                     tokio::time::sleep(Duration::from_secs(10)).await;
                     s = reopen(central, &job.id, &log).await?;
                     if !s.boot {
-                        log(format!("{label}: Melder meldet sich nicht im Bootloader"));
+                        log(trf!("{label}: Melder meldet sich nicht im Bootloader", "{label}: detector does not appear in the bootloader"));
                         if attempt < PHASE_ATTEMPTS {
                             attempt += 1;
                             continue;
                         }
-                        return Err("Der Melder ist nicht in den Bootloader gewechselt.".into());
+                        return Err(tr("Der Melder ist nicht in den Bootloader gewechselt.", "The detector did not switch to the bootloader.").into());
                     }
                 }
-                let step = if attempt > 1 { format!("{label} übertragen (Versuch {attempt})") } else { format!("{label} übertragen") };
+                let step = if attempt > 1 { trf!("{label} übertragen (Versuch {attempt})", "{label}: transferring (attempt {attempt})") } else { trf!("{label} übertragen", "{label}: transferring") };
                 progress(&step, base);
                 log(format!("{step}: {name}"));
                 let r = bootloader::program(name, text, Some(bootloader::SENSOR_KEY), bootloader::SENSOR_MAX_TRANSFER, &mut BootLink(&mut s), |f| progress(&step, base + f / n)).await;
                 match r {
                     Ok(()) => {
-                        log(format!("{label}: fertig"));
+                        log(trf!("{label}: fertig", "{label}: done"));
                         break;
                     }
                     Err(e) => {
-                        log(format!("{label}: abgebrochen – {e}"));
+                        log(trf!("{label}: abgebrochen – {e}", "{label}: aborted – {e}"));
                         // a broken transfer leaves the detector in its bootloader:
                         // connect again and start the phase over
                         s.close().await;
                         if attempt >= PHASE_ATTEMPTS {
-                            return Err(format!("{label}: {e} (nach {PHASE_ATTEMPTS} Versuchen)"));
+                            return Err(trf!("{label}: {e} (nach {PHASE_ATTEMPTS} Versuchen)", "{label}: {e} (after {PHASE_ATTEMPTS} attempts)"));
                         }
                         attempt += 1;
-                        progress(&format!("{label}: neuer Versuch {attempt}"), base);
+                        progress(&trf!("{label}: neuer Versuch {attempt}", "{label}: new attempt {attempt}"), base);
                         tokio::time::sleep(Duration::from_secs(3)).await;
                         s = reopen(central, &job.id, &log).await?;
                     }
@@ -492,14 +494,14 @@ async fn update_inner(central: &Adapter, job: &FwJob, progress: &(dyn Fn(&str, f
             s = reopen(central, &job.id, &log).await?;
         }
     }
-    progress("Einstellungen wiederherstellen", 0.99);
+    progress(tr("Einstellungen wiederherstellen", "Restoring settings"), 0.99);
     let mut s = reopen(central, &job.id, &log).await?;
     if s.boot {
-        return Err("Der Melder startet nach dem Update im Bootloader – bitte erneut versuchen.".into());
+        return Err(tr("Der Melder startet nach dem Update im Bootloader – bitte erneut versuchen.", "The detector starts in the bootloader after the update – please try again.").into());
     }
     s.login(job.pin).await?;
     if let Some(cfg) = saved {
-        s.set(T_SET_USER_CONFIG, &cfg[..USER_CONFIG_LEN]).await.map_err(|e| format!("Update fertig, Einstellungen nicht wiederhergestellt: {e}"))?;
+        s.set(T_SET_USER_CONFIG, &cfg[..USER_CONFIG_LEN]).await.map_err(|e| trf!("Update fertig, Einstellungen nicht wiederhergestellt: {e}", "Update done, settings not restored: {e}"))?;
     }
     let mut renamed = None;
     if let Some(name) = &job.rename {

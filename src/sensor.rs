@@ -6,6 +6,7 @@
 #![allow(dead_code)]
 
 use crate::detector::Kind;
+use crate::i18n::tr;
 
 // ------------------------------------------------------------ user config ----
 
@@ -201,16 +202,16 @@ impl BusDevice {
 
 pub fn dali_type_name(t: u8) -> &'static str {
     match t {
-        0 => "Leuchtstofflampe",
-        1 => "Notbeleuchtung",
-        2 => "Entladungslampe",
-        3 => "Niedervolt-Halogenlampe",
-        4 => "Glühlampen-Dimmer",
-        5 => "1–10-V-Wandler",
-        6 => "LED-Lampe",
-        7 => "Schaltrelais",
-        8 => "Farbsteuerung (Tunable White)",
-        _ => "Unbekanntes Gerät",
+        0 => tr("Leuchtstofflampe", "Fluorescent lamp"),
+        1 => tr("Notbeleuchtung", "Emergency lighting"),
+        2 => tr("Entladungslampe", "Discharge lamp"),
+        3 => tr("Niedervolt-Halogenlampe", "Low-voltage halogen lamp"),
+        4 => tr("Glühlampen-Dimmer", "Incandescent dimmer"),
+        5 => tr("1–10-V-Wandler", "1–10 V converter"),
+        6 => tr("LED-Lampe", "LED lamp"),
+        7 => tr("Schaltrelais", "Switching relay"),
+        8 => tr("Farbsteuerung (Tunable White)", "Color control (Tunable White)"),
+        _ => tr("Unbekanntes Gerät", "Unknown device"),
     }
 }
 
@@ -218,13 +219,13 @@ pub fn dali_type_name(t: u8) -> &'static str {
 pub fn dali_status_text(s: u8) -> &'static str {
     match s {
         0 => "OK",
-        1 => "Wert außerhalb des Bereichs",
-        3 => "Inbetriebnahme läuft noch",
-        4 | 7 => "Nur in der Einschaltphase erlaubt",
-        6 => "Kein Relais zugewiesen",
-        10 => "Aktuelle Lichtstärke",
-        11 => "Einstellungen werden gerade gespeichert",
-        _ => "Unbekannte Antwort",
+        1 => tr("Wert außerhalb des Bereichs", "Value out of range"),
+        3 => tr("Inbetriebnahme läuft noch", "Commissioning is still running"),
+        4 | 7 => tr("Nur in der Einschaltphase erlaubt", "Only allowed during the switch-on phase"),
+        6 => tr("Kein Relais zugewiesen", "No relay assigned"),
+        10 => tr("Aktuelle Lichtstärke", "Current light level"),
+        11 => tr("Einstellungen werden gerade gespeichert", "Settings are being saved"),
+        _ => tr("Unbekannte Antwort", "Unknown response"),
     }
 }
 
@@ -599,24 +600,28 @@ impl SensorData {
         let [fatal, err, ygm] = self.error;
         let e = |bit: u32, w: u32| w & bit != 0;
         if self.bit(UC_DALI_FUNC2, D2_BURNIN) || e(1, ygm) {
-            v.push(("Burn-in EIN", "Die Leuchten laufen 100 Stunden auf voller Leistung, damit Leuchtstofflampen einbrennen.", false));
+            v.push((
+                tr("Burn-in EIN", "Burn-in ON"),
+                tr("Die Leuchten laufen 100 Stunden auf voller Leistung, damit Leuchtstofflampen einbrennen.", "The luminaires run at full power for 100 hours so fluorescent lamps burn in."),
+                false,
+            ));
         }
         if e(4, ygm) {
-            v.push(("HLK-Test aktiviert", "Der 8-Stunden-Test der Heizung/Lüftung läuft.", false));
+            v.push((tr("HLK-Test aktiviert", "HVAC test enabled"), tr("Der 8-Stunden-Test der Heizung/Lüftung läuft.", "The 8-hour heating/ventilation test is running."), false));
         }
         if e(2, ygm) {
-            v.push(("+ 2 Stunden EIN", "Die Beleuchtung bleibt 2 Stunden eingeschaltet.", false));
+            v.push((tr("+ 2 Stunden EIN", "+ 2 hours ON"), tr("Die Beleuchtung bleibt 2 Stunden eingeschaltet.", "The lighting stays on for 2 hours."), false));
         }
         let list: [(u32, &str, &str); 9] = [
-            (1, "Fehlerhafter Taster", "Ein Taster ist sehr lange gedrückt oder klemmt."),
-            (2, "Kurzadresse fehlt", "Ein DALI-Gerät hat keine Kurzadresse. Bitte die Zonen neu in Betrieb nehmen."),
-            (4, "DALI-Initialisierung fehlgeschlagen", "Der DALI-Bus konnte nicht eingerichtet werden."),
-            (8, "Steuerungsgerät Fehler", "Ein Vorschaltgerät meldet einen Fehler."),
-            (16, "Ausfall der Leuchte", "Eine Leuchte ist ausgefallen."),
-            (32, "DALI-Busspannung zu niedrig", "Die Spannung auf dem DALI-Bus ist zu niedrig."),
-            (64, "DALI-Bus überlastet", "Am DALI-Bus hängen zu viele Geräte."),
-            (128, "DALI-Bus kurzgeschlossen", "Der DALI-Bus ist kurzgeschlossen."),
-            (256, "Uhrzeit nicht gestellt", "Die Uhr des Melders ist nicht gestellt; sie wird beim nächsten Verbinden gestellt."),
+            (1, tr("Fehlerhafter Taster", "Faulty push button"), tr("Ein Taster ist sehr lange gedrückt oder klemmt.", "A push button has been pressed for a very long time or is stuck.")),
+            (2, tr("Kurzadresse fehlt", "Short address missing"), tr("Ein DALI-Gerät hat keine Kurzadresse. Bitte die Zonen neu in Betrieb nehmen.", "A DALI device has no short address. Please commission the zones again.")),
+            (4, tr("DALI-Initialisierung fehlgeschlagen", "DALI initialization failed"), tr("Der DALI-Bus konnte nicht eingerichtet werden.", "The DALI bus could not be set up.")),
+            (8, tr("Steuerungsgerät Fehler", "Control gear error"), tr("Ein Vorschaltgerät meldet einen Fehler.", "A ballast reports an error.")),
+            (16, tr("Ausfall der Leuchte", "Luminaire failure"), tr("Eine Leuchte ist ausgefallen.", "A luminaire has failed.")),
+            (32, tr("DALI-Busspannung zu niedrig", "DALI bus voltage too low"), tr("Die Spannung auf dem DALI-Bus ist zu niedrig.", "The voltage on the DALI bus is too low.")),
+            (64, tr("DALI-Bus überlastet", "DALI bus overloaded"), tr("Am DALI-Bus hängen zu viele Geräte.", "Too many devices are connected to the DALI bus.")),
+            (128, tr("DALI-Bus kurzgeschlossen", "DALI bus short-circuited"), tr("Der DALI-Bus ist kurzgeschlossen.", "The DALI bus is short-circuited.")),
+            (256, tr("Uhrzeit nicht gestellt", "Time not set"), tr("Die Uhr des Melders ist nicht gestellt; sie wird beim nächsten Verbinden gestellt.", "The detector's clock is not set; it will be set the next time you connect.")),
         ];
         for (b, t, d) in list {
             if e(b, err) {
@@ -624,10 +629,10 @@ impl SensorData {
             }
         }
         let fl: [(u32, &str, &str); 4] = [
-            (1, "Fehler im Speicher des Melders", "Der Melder konnte Daten nicht speichern."),
-            (2, "Melderkomponenten gemischt", "Sensor und Aktor passen nicht zusammen."),
-            (4, "Ungültige Software für diesen Melder", "Die Firmware passt nicht zu diesem Melder."),
-            (8, "Ungültige Melder-Referenznummer", "Die Artikelnummer im Melder ist ungültig."),
+            (1, tr("Fehler im Speicher des Melders", "Detector memory error"), tr("Der Melder konnte Daten nicht speichern.", "The detector could not save data.")),
+            (2, tr("Melderkomponenten gemischt", "Mixed detector components"), tr("Sensor und Aktor passen nicht zusammen.", "Sensor and actor do not match.")),
+            (4, tr("Ungültige Software für diesen Melder", "Invalid software for this detector"), tr("Die Firmware passt nicht zu diesem Melder.", "The firmware does not match this detector.")),
+            (8, tr("Ungültige Melder-Referenznummer", "Invalid detector reference number"), tr("Die Artikelnummer im Melder ist ungültig.", "The article number in the detector is invalid.")),
         ];
         for (b, t, d) in fl {
             if e(b, fatal) {
@@ -1125,7 +1130,7 @@ impl DemoSensor {
                 self.notes.push((at(1500), 1087, vec![1]));
                 vec![0, 0]
             }
-            _ => return Err(format!("Telegramm {ty} wird vom Demo-Melder nicht unterstützt.")),
+            _ => return Err(trf!("Telegramm {ty} wird vom Demo-Melder nicht unterstützt.", "Telegram {ty} is not supported by the demo detector.")),
         })
     }
 }

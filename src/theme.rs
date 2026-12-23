@@ -25,8 +25,8 @@ impl Darstellung {
 
     pub fn label(self) -> &'static str {
         match self {
-            Darstellung::Hell => "Hell",
-            Darstellung::Dunkel => "Dunkel",
+            Darstellung::Hell => crate::i18n::tr("Hell", "Light"),
+            Darstellung::Dunkel => crate::i18n::tr("Dunkel", "Dark"),
             Darstellung::System => "System",
         }
     }

@@ -4,6 +4,8 @@
 // detector. Addresses below are function entries in libCypress.so (arm64).
 // This build only reads and checks a file; it never flashes a detector.
 
+use crate::i18n::tr;
+
 /// CyBtldr_FromAscii @0x56d0: hex pairs to bytes; odd length -> error 3.
 pub fn from_ascii(s: &str) -> Result<Vec<u8>, u8> {
     let b = s.as_bytes();
@@ -64,41 +66,41 @@ pub struct Report {
 pub fn check(name: &str, text: &str) -> Result<Report, String> {
     let lower = name.to_ascii_lowercase();
     let mut lines = text.lines().map(|l| l.trim_end_matches(['\r', '\n'])).filter(|l| !l.is_empty());
-    let header = lines.next().ok_or("Die Datei ist leer.")?;
+    let header = lines.next().ok_or(tr("Die Datei ist leer.", "The file is empty."))?;
     // CyBtldr_ParseCyacdFileVersion: by extension; .cyacd2 carries the
     // version in its first header byte, which must not be 0 (error 4)
     let version = if lower.ends_with(".cyacd2") {
         if header.len() < 2 {
-            return Err("Kopfzeile zu kurz.".into());
+            return Err(tr("Kopfzeile zu kurz.", "Header line too short.").into());
         }
-        let v = from_ascii(&header[..2]).map_err(|_| "Kopfzeile ist kein Hex-Text.")?[0];
+        let v = from_ascii(&header[..2]).map_err(|_| tr("Kopfzeile ist kein Hex-Text.", "Header line is not hex text."))?[0];
         if v == 0 {
-            return Err("Ungültige Dateiversion 0 in der Kopfzeile.".into());
+            return Err(tr("Ungültige Dateiversion 0 in der Kopfzeile.", "Invalid file version 0 in the header line.").into());
         }
         v
     } else if lower.ends_with(".cyacd") {
         0
     } else {
-        return Err("Nur .cyacd- oder .cyacd2-Dateien werden unterstützt.".into());
+        return Err(tr("Nur .cyacd- oder .cyacd2-Dateien werden unterstützt.", "Only .cyacd or .cyacd2 files are supported.").into());
     };
     if version > 1 {
-        return Err(format!("Dateiversion {version} kennt das Original nicht."));
+        return Err(trf!("Dateiversion {version} kennt das Original nicht.", "The original does not know file version {version}."));
     }
-    let hb = from_ascii(header).map_err(|_| "Kopfzeile hat eine ungerade Zeichenzahl.".to_string())?;
+    let hb = from_ascii(header).map_err(|_| tr("Kopfzeile hat eine ungerade Zeichenzahl.", "Header line has an odd number of characters.").to_string())?;
     let be16 = |b: &[u8]| u16::from_be_bytes([b[0], b[1]]);
     let le32 = |b: &[u8]| u32::from_le_bytes([b[0], b[1], b[2], b[3]]);
     let (silicon_id, silicon_rev, checksum_crc, app_id, product_id) = if version == 0 {
         // CyBtldr_ParseHeader @0x5bc0: >= 5 bytes; silicon ID big-endian,
         // revision byte 4, checksum type byte 5 (0 when missing)
         if hb.len() < 5 {
-            return Err("Kopfzeile zu kurz (mindestens 5 Bytes).".into());
+            return Err(tr("Kopfzeile zu kurz (mindestens 5 Bytes).", "Header line too short (at least 5 bytes).").into());
         }
         ((be16(&hb[0..2]) as u32) << 16 | be16(&hb[2..4]) as u32, hb[4], hb.len() >= 6 && hb[5] == 1, None, None)
     } else {
         // CyBtldr_ParseHeader_v1 @0x5cf8: exactly 12 bytes; silicon ID and
         // product ID little-endian
         if hb.len() != 12 {
-            return Err("Kopfzeile muss genau 12 Bytes haben.".into());
+            return Err(tr("Kopfzeile muss genau 12 Bytes haben.", "Header line must be exactly 12 bytes.").into());
         }
         (le32(&hb[1..5]), hb[5], hb[6] == 1, Some(hb[7]), Some(le32(&hb[8..12])))
     };
@@ -138,7 +140,7 @@ pub fn check(name: &str, text: &str) -> Result<Report, String> {
         }
     }
     if rows == 0 {
-        return Err("Die Datei enthält keine Datenzeilen.".into());
+        return Err(tr("Die Datei enthält keine Datenzeilen.", "The file contains no data rows.").into());
     }
     Ok(Report { version, silicon_id, silicon_rev, checksum_crc, app_id, product_id, rows, data_bytes, bad_rows, fingerprint: checksum16(text.as_bytes(), checksum_crc) })
 }
