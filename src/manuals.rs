@@ -414,19 +414,27 @@ impl Manuals {
             let all = egui::Button::new(RichText::new(if busy { tr("Lädt…", "Loading…") } else { tr("Alle herunterladen", "Download all") }).size(16.0).color(ON_AMBER)).fill(AMBER).corner_radius(24.0).min_size(egui::vec2(bw, 42.0));
             let folder = if phone { pill(tr("Ordner öffnen", "Open folder")).min_size(egui::vec2(bw, 42.0)) } else { pill(tr("Ordner öffnen", "Open folder")) };
             let (mut do_all, mut do_folder) = (false, false);
+            // Android has no file manager to show a folder in; a PDF opens directly
+            let can_folder = !cfg!(target_os = "android");
             if phone && ui.available_width() < 560.0 {
                 do_all = ui.add_enabled(!busy, all).clicked();
-                do_folder = ui.add(folder).clicked();
+                if can_folder {
+                    do_folder = ui.add(folder).clicked();
+                }
             } else if phone {
                 // smartphone sideways: side by side
                 ui.horizontal(|ui| {
                     do_all = ui.add_enabled(!busy, all).clicked();
-                    do_folder = ui.add(folder).clicked();
+                    if can_folder {
+                        do_folder = ui.add(folder).clicked();
+                    }
                 });
             } else {
                 ui.horizontal(|ui| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        do_folder = ui.add(folder).clicked();
+                        if can_folder {
+                            do_folder = ui.add(folder).clicked();
+                        }
                         do_all = ui.add_enabled(!busy, all).clicked();
                     });
                 });
@@ -446,10 +454,8 @@ impl Manuals {
                 ui.add(egui::ProgressBar::new(*got as f32 / (*total).max(1) as f32).text(trf!("{got} von {total}", "{got} of {total}")).fill(AMBER_BAR()));
             }
             ui.label(RichText::new(trf!("{saved} von {n} gespeichert · {missing} gibt es in dieser Sprache nicht", "{saved} of {n} saved · {missing} not available in this language")).color(MUTED()));
-            // long folder path: allowed to break anywhere so it never widens the page
-            let mut job = egui::text::LayoutJob::single_section(format!("{} {}", tr("Ordner:", "Folder:"), dir(&self.lang).display()), egui::TextFormat { font_id: egui::FontId::proportional(13.0), color: MUTED(), ..Default::default() });
-            job.wrap = egui::text::TextWrapping { max_width: ui.available_width(), break_anywhere: true, ..Default::default() };
-            ui.label(job);
+            // no folder path on screen: it holds the user or app name
+            ui.label(RichText::new(tr("Die Handbücher kommen direkt von der Niko-Website und bleiben auf dem Gerät gespeichert.", "The manuals come straight from the Niko website and stay stored on the device.")).color(MUTED()));
             if let Some((m, ok)) = &self.msg {
                 ui.label(RichText::new(m).color(if *ok { GREEN } else { CORAL }));
             }

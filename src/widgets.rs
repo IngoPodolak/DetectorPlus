@@ -334,11 +334,14 @@ pub fn pct_slider(ui: &mut egui::Ui, label: &str, v: &mut u8, min: u8, max: u8) 
 pub fn busy_bar(ui: &mut egui::Ui, busy: Option<(&str, &str, f32)>) -> bool {
     let Some((_, text, frac)) = busy else { return false };
     card(ui, |ui| {
-        ui.horizontal(|ui| {
+        // long texts wrap inside the card instead of widening the page
+        let w = ui.available_width();
+        ui.horizontal_top(|ui| {
             ui.spinner();
-            ui.label(RichText::new(text).size(17.0));
+            ui.add(egui::Label::new(RichText::new(text).size(17.0)).wrap());
         });
-        ui.add(egui::ProgressBar::new(frac.clamp(0.0, 1.0)).fill(AMBER).desired_height(8.0));
+        ui.add_space(4.0);
+        ui.add(egui::ProgressBar::new(frac.clamp(0.0, 1.0)).fill(AMBER).desired_width(w).desired_height(8.0));
     });
     true
 }

@@ -113,9 +113,9 @@ Source: `ApiService` / portal routes in NikoMobileApp.
 ## BLE-IR adapter ("Universal RC" gateway) — real connection
 Sources: Niko.URC `Gateway`, `GatewayManager`1::.ctor`, `GatewayCenterManager`; Niko.ServiceModule `URCCommunicationService`, `IrDetectorTypeServodan`, `ProductCreationService::CreateInstance`, `IrSensorSettings::GetDefaultSettings`; Niko `BleIRCommandsService`.
 - Scan filter: service `0000AD00-0200-11E4-984A-0002A5D5C51B`. Rebuild (asked for by the person): the
-  search list shows only that service, the adapter used last time, or an address `10:B9:F7…` that does
-  not advertise as a Bluetooth detector (those belong on the Bluetooth page); everything else only with
-  "Unbekannte Geräte zeigen". Connect timeout 13000 ms. Last adapter remembered by address (`LastConnectedDongle`) and reconnected automatically when seen.
+  search list shows only that service and the adapter used last time, like the original; Bluetooth
+  detectors (`10:B9:F7…`, on Android often without name or advert data yet) and everything else only
+  with "Unbekannte Geräte zeigen". Title on its own line, the controls below it. Connect timeout 13000 ms. Last adapter remembered by address (`LastConnectedDongle`) and reconnected automatically when seen.
 - Characteristics `0000ADxx-0200-11E4-984A-0002A5D5C51B`: 01 ControlPoint, 02 Rc3Transmit, 03 Rc3Config, 04 PowerLevel, 05 DeviceName, 06 DaliTransmit (IR send), 07 DaliConfig, 09 AmbientValue (notify, u16 BE). Required: 01, 02, 03 + battery 2A19. Device info 180A (2A29, 2A24, 2A25, 2A26, 2A27, 2A28) read as text.
 - Firmware: software revision `URC_…_<build>`; build < 231 needs an update (original runs DFU; the desktop only warns).
 - No framing, CRC, PIN or keep-alive. Each write has a 4000 ms timeout.
@@ -335,6 +335,21 @@ One telegram sequence at a time; further ones wait in a queue (original: one-slo
   are German unless asked. Tests run in German.
 - Not translated: product and brand names, article numbers, protocol names, file names, values stored
   in files.
+
+## No personal data in the app; opening files on Android (asked for by the person)
+- IDs are neutral: Android `app.detectorplus` (Java package, JNI names `Java_app_detectorplus_…`),
+  desktop/Flatpak/macOS `app.detectorplus.DetectorPlus` (`lib.rs` `APP_ID`, `packaging/`). Changing the
+  Android ID makes it a new app: the old one has to be uninstalled once.
+- No folder paths on screen (they contain the user or app name), no link to the download page; the
+  update check still reads the newest release in the background (`appupdate.rs` `REPO`), errors say
+  "Update-Server". Package metadata (deb maintainer/copyright) says "Detector+".
+- Manuals are downloaded from Niko (`cdn.niko.eu`, `dam.nikocdn.eu`), see `manuals.rs`.
+- Android has no system "open" command: `cloud::open_url` goes through `MainActivity.openUrl`
+  (`set_opener`). Links open with ACTION_VIEW; saved files (manual PDFs) are handed out read-only by
+  `FilesProvider` (`content://app.detectorplus.files/…`, only below `files/detector_tool`, only
+  .pdf/.apk/.txt/.csv) with a one-time read grant; no PDF app → short notice. The same provider serves
+  the app update to the installer. "Ordner öffnen" is hidden on Android.
+- Progress cards (`widgets::busy_bar`) wrap long texts so a narrow phone page never gets wider.
 
 ## Bluetooth detectors: Info → Kommunikation
 - Demo detectors: "Kommunikation (simuliert)" with a note that a simulated detector answers.

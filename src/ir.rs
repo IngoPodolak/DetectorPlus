@@ -21,19 +21,17 @@ enum Step {
     Urc(u8),
 }
 
-/// Shown in the adapter search without "Unbekannte Geräte zeigen": devices
-/// that announce the IR gateway service, the adapter used last time, or a
-/// device with the manufacturer's address range that is not one of its
-/// Bluetooth detectors (those are found on the Bluetooth page instead).
+/// Shown in the adapter search without "Unbekannte Geräte zeigen": like the
+/// original's scan filter only devices that announce the IR gateway service,
+/// plus the adapter used last time. Bluetooth detectors share the
+/// manufacturer's address range (10:B9:F7…) and often show up before their
+/// advert data, so the address alone is no sign of an adapter.
 fn likely_adapter(f: &Found, last: &str) -> bool {
-    adapter_like(&f.services, &f.address, &f.name, &f.manufacturer, last)
+    adapter_like(&f.services, &f.address, last)
 }
 
-fn adapter_like(services: &[uuid::Uuid], address: &str, name: &str, manufacturer: &[(u16, Vec<u8>)], last: &str) -> bool {
-    if services.contains(&pr::IRGATE_SERVICE) || (!last.is_empty() && address.eq_ignore_ascii_case(last)) {
-        return true;
-    }
-    address.to_uppercase().starts_with("10:B9:F7") && crate::niko::advert_of(name, manufacturer).is_none()
+fn adapter_like(services: &[uuid::Uuid], address: &str, last: &str) -> bool {
+    services.contains(&pr::IRGATE_SERVICE) || (!last.is_empty() && address.eq_ignore_ascii_case(last))
 }
 
 #[derive(Default, Clone)]
@@ -501,17 +499,20 @@ impl IrTool {
     }
 
     fn find_ui(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(if self.scanning { tr("Suche nach BLE-IR-Adaptern…", "Searching for BLE-IR adapters…") } else { tr("BLE-IR-Adapter", "BLE-IR adapter") }).size(22.0).strong());
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button(tr("⟳ Neu suchen", "⟳ Search again")).clicked() {
-                    self.found.clear();
-                    self.requests.push(Cmd::StartScan);
-                }
-                ui.checkbox(&mut self.show_all, tr("Unbekannte Geräte zeigen", "Show unknown devices"));
-            });
+        // title on its own line, the controls below it (wrapping), so nothing
+        // overlaps on a narrow phone
+        ui.add(egui::Label::new(RichText::new(if self.scanning { tr("Suche nach BLE-IR-Adaptern…", "Searching for BLE-IR adapters…") } else { tr("BLE-IR-Adapter", "BLE-IR adapter") }).size(22.0).strong()).wrap());
+        ui.add_space(4.0);
+        ui.horizontal_wrapped(|ui| {
+            if ui.button(tr("⟳ Neu suchen", "⟳ Search again")).clicked() {
+                self.found.clear();
+                self.requests.push(Cmd::StartScan);
+            }
+            ui.add_space(8.0);
+            ui.checkbox(&mut self.show_all, tr("Unbekannte Geräte zeigen", "Show unknown devices"));
         });
-        ui.label(RichText::new(tr("Schalte den Adapter ein und halte ihn in die Nähe des PCs.", "Turn on the adapter and hold it near the PC.")).color(MUTED()));
+        ui.add_space(4.0);
+        ui.label(RichText::new(tr("Schalte den Adapter ein und halte ihn in die Nähe des Geräts.", "Turn on the adapter and hold it near this device.")).color(MUTED()));
         ui.add_space(8.0);
         let mut list: Vec<Found> = self
             .found
@@ -801,22 +802,13 @@ mod tests {
 
     #[test]
     fn adapter_search_hides_other_devices() {
-        let none: Vec<(u16, Vec<u8>)> = Vec::new();
         // the IR gateway service or the adapter used last time: shown
-        assert!(adapter_like(&[pr::IRGATE_SERVICE], "AA:BB:CC:00:11:22", "", &none, ""));
-        assert!(adapter_like(&[], "AA:BB:CC:00:11:22", "", &none, "aa:bb:cc:00:11:22"));
+        assert!(adapter_like(&[pr::IRGATE_SERVICE], "AA:BB:CC:00:11:22", ""));
+        assert!(adapter_like(&[], "AA:BB:CC:00:11:22", "aa:bb:cc:00:11:22"));
         // any other Bluetooth device (phone, headphones …): hidden
-        assert!(!adapter_like(&[], "AA:BB:CC:00:11:22", "Kopfhörer", &none, ""));
-        // a Bluetooth detector of the manufacturer: hidden (not an adapter)
-        let mut d = vec![0x10, 0xB9, 0xF7, 0x0F, 0x57, 0x34, 5];
-        let mut name = b"Buero 1".to_vec();
-        name.resize(14, 0);
-        d.extend_from_slice(&name);
-        d.extend_from_slice(&[0, 1, 0]);
-        d.resize(24, 0);
-        assert!(!adapter_like(&[], "10:B9:F7:0F:57:34", "", &[(0x0059, d)], ""));
-        assert!(!adapter_like(&[], "10:B9:F7:0F:57:35", "Niko Boot", &none, ""));
-        // the manufacturer's address range without a detector advert: shown
-        assert!(adapter_like(&[], "10:B9:F7:22:33:44", "IR", &none, ""));
+        assert!(!adapter_like(&[], "AA:BB:CC:00:11:22", ""));
+        // Bluetooth detectors without a name (seen on Android): hidden
+        assert!(!adapter_like(&[], "10:B9:F7:11:C8:CE", ""));
+        assert!(!adapter_like(&[], "10:B9:F7:0F:93:84", "10:B9:F7:00:00:01"));
     }
 }

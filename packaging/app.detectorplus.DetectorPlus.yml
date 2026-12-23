@@ -1,6 +1,6 @@
 # Flatpak package of Detector+. The program is built beforehand (cargo build
 # --release) and copied next to this file as "detector_tool".
-app-id: io.github.ingopodolak.DetectorPlus
+app-id: app.detectorplus.DetectorPlus
 runtime: org.freedesktop.Platform
 runtime-version: '25.08'
 sdk: org.freedesktop.Sdk
@@ -23,12 +23,12 @@ modules:
     buildsystem: simple
     build-commands:
       - install -Dm755 detector_tool /app/bin/detector-plus
-      - install -Dm644 io.github.ingopodolak.DetectorPlus.desktop /app/share/applications/io.github.ingopodolak.DetectorPlus.desktop
-      - install -Dm644 io.github.ingopodolak.DetectorPlus.svg /app/share/icons/hicolor/scalable/apps/io.github.ingopodolak.DetectorPlus.svg
+      - install -Dm644 app.detectorplus.DetectorPlus.desktop /app/share/applications/app.detectorplus.DetectorPlus.desktop
+      - install -Dm644 app.detectorplus.DetectorPlus.svg /app/share/icons/hicolor/scalable/apps/app.detectorplus.DetectorPlus.svg
     sources:
       - type: file
         path: detector_tool
       - type: file
-        path: io.github.ingopodolak.DetectorPlus.desktop
+        path: app.detectorplus.DetectorPlus.desktop
       - type: file
-        path: io.github.ingopodolak.DetectorPlus.svg
+        path: app.detectorplus.DetectorPlus.svg

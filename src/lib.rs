@@ -2,6 +2,10 @@
 // adapter. The desktop program (main.rs) and the Android app (android/) both
 // start from here.
 
+/// Desktop app ID (Linux window class, Flatpak, macOS bundle): neutral, no
+/// personal name.
+pub const APP_ID: &str = "app.detectorplus.DetectorPlus";
+
 #[macro_use]
 mod i18n;
 mod app;
@@ -115,7 +119,7 @@ pub fn run_desktop() -> eframe::Result<()> {
     }
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Detector+")
-        .with_app_id("io.github.ingopodolak.DetectorPlus")
+        .with_app_id(APP_ID)
         .with_icon(egui::IconData { rgba: graphics::app_icon(64).into_raw(), width: 64, height: 64 })
         .with_inner_size(size.unwrap_or(view.size()))
         .with_min_inner_size([340.0, 520.0]);
@@ -212,6 +216,12 @@ pub fn set_keep_screen_on(f: fn(bool)) {
 #[cfg(target_os = "android")]
 pub fn set_clipboard(f: fn(&str)) {
     let _ = clip::HOOK.set(f);
+}
+
+/// Android: function that opens links and saved files (manual PDFs) in a fitting app.
+#[cfg(target_os = "android")]
+pub fn set_opener(f: fn(&str)) {
+    let _ = cloud::OPENER.set(f);
 }
 
 /// Android: the phone's language ("de-DE", "en-US" …) for "Sprache: System".

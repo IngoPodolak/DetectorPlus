@@ -158,7 +158,15 @@ impl<T: Send + 'static> Task<T> {
     }
 }
 
+/// Android: opens a link or a saved file through the Android shell (set by
+/// `set_opener` in lib.rs); the desktop uses the system's open command.
+pub static OPENER: std::sync::OnceLock<fn(&str)> = std::sync::OnceLock::new();
+
 pub fn open_url(url: &str) {
+    if let Some(f) = OPENER.get() {
+        f(url);
+        return;
+    }
     #[cfg(windows)]
     let _ = std::process::Command::new("explorer").arg(url).spawn();
     #[cfg(target_os = "macos")]

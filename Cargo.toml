@@ -1,9 +1,8 @@
 [package]
 name = "detector_tool"
-version = "1.2.0"
+version = "1.2.1"
 edition = "2024"
 description = "Detector+: Bluetooth- und Infrarot-Melder einstellen"
-repository = "https://github.com/IngoPodolak/DetectorPlus"
 
 [features]
 default = ["accesskit"]
@@ -38,15 +37,15 @@ winit = { version = "0.30", default-features = false }
 # Linux installer: `cargo deb`
 [package.metadata.deb]
 name = "detector-plus"
-maintainer = "IngoPodolak <IngoPodolak@users.noreply.github.com>"
-copyright = "2026 IngoPodolak"
+maintainer = "Detector+"
+copyright = "2026 Detector+"
 section = "utils"
 priority = "optional"
 depends = "$auto, bluez"
 extended-description = "Präsenz- und Bewegungsmelder per Bluetooth und über einen BLE-IR-Adapter einstellen, Firmware aktualisieren, Handbücher offline lesen. / Set up presence and motion detectors over Bluetooth and a BLE-IR adapter, update firmware, read manuals offline."
 assets = [
     ["target/release/detector_tool", "usr/bin/detector-plus", "755"],
-    ["packaging/io.github.ingopodolak.DetectorPlus.desktop", "usr/share/applications/", "644"],
-    ["packaging/io.github.ingopodolak.DetectorPlus.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
+    ["packaging/app.detectorplus.DetectorPlus.desktop", "usr/share/applications/", "644"],
+    ["packaging/app.detectorplus.DetectorPlus.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
     ["README.md", "usr/share/doc/detector-plus/README.md", "644"],
 ]

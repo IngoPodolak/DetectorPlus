@@ -81,7 +81,7 @@ jobs:
           <plist version="1.0"><dict>
             <key>CFBundleName</key><string>Detector+</string>
             <key>CFBundleExecutable</key><string>Detector+</string>
-            <key>CFBundleIdentifier</key><string>io.github.ingopodolak.DetectorPlus</string>
+            <key>CFBundleIdentifier</key><string>app.detectorplus.DetectorPlus</string>
             <key>CFBundlePackageType</key><string>APPL</string>
             <key>CFBundleShortVersionString</key><string>$VER</string>
             <key>NSBluetoothAlwaysUsageDescription</key><string>Detector+ verbindet sich per Bluetooth mit Meldern und dem IR-Adapter.</string>
@@ -128,8 +128,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y flatpak flatpak-builder
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          flatpak-builder --user --install-deps-from=flathub --force-clean --repo=repo build packaging/io.github.ingopodolak.DetectorPlus.yml
-          flatpak build-bundle repo DetectorPlus-linux-x64.flatpak io.github.ingopodolak.DetectorPlus --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak-builder --user --install-deps-from=flathub --force-clean --repo=repo build packaging/app.detectorplus.DetectorPlus.yml
+          flatpak build-bundle repo DetectorPlus-linux-x64.flatpak app.detectorplus.DetectorPlus --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
       - uses: actions/upload-artifact@v4
         with:
           name: out-flatpak

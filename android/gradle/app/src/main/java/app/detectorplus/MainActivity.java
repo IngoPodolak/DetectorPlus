@@ -1,4 +1,4 @@
-package io.github.ingopodolak.detectorplus;
+package app.detectorplus;
 
 import android.Manifest;
 import android.app.NativeActivity;
@@ -58,7 +58,10 @@ public class MainActivity extends NativeActivity {
                 });
                 return 0;
             }
-            Uri uri = Uri.parse("content://" + a.getPackageName() + ".update/" + new File(path).getName());
+            final Uri uri = FilesProvider.uriFor(a, new File(path));
+            if (uri == null) {
+                return -1;
+            }
             a.runOnUiThread(() -> {
                 Intent i = new Intent(Intent.ACTION_VIEW);
                 i.setDataAndType(uri, "application/vnd.android.package-archive");
@@ -87,6 +90,45 @@ public class MainActivity extends NativeActivity {
                 a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             }
         });
+    }
+
+    /**
+     * Opens a web page, e-mail or phone link, or a file the app saved (e.g. a
+     * downloaded manual PDF) in a fitting app. Called from the native app.
+     */
+    public static void openUrl(String target) {
+        final MainActivity a = current;
+        if (a == null || target == null || target.isEmpty()) {
+            return;
+        }
+        a.runOnUiThread(() -> {
+            try {
+                Intent i = new Intent(Intent.ACTION_VIEW);
+                if (target.startsWith("/")) {
+                    File f = new File(target);
+                    Uri u = f.isFile() ? FilesProvider.uriFor(a, f) : null;
+                    if (u == null) {
+                        tell(a, "Datei nicht gefunden.", "File not found.");
+                        return;
+                    }
+                    i.setDataAndType(u, FilesProvider.typeOf(f.getName()));
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } else {
+                    i.setData(Uri.parse(target));
+                }
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                a.startActivity(i);
+            } catch (android.content.ActivityNotFoundException e) {
+                tell(a, "Keine App zum Öffnen gefunden (z. B. PDF-Anzeige).", "No app found to open this (e.g. a PDF viewer).");
+            } catch (Throwable e) {
+                tell(a, "Konnte nicht geöffnet werden.", "Could not be opened.");
+            }
+        });
+    }
+
+    private static void tell(MainActivity a, String de, String en) {
+        boolean german = java.util.Locale.getDefault().getLanguage().equals("de");
+        android.widget.Toast.makeText(a, german ? de : en, android.widget.Toast.LENGTH_LONG).show();
     }
 
     /** "Kopieren" in the app: put the text on the Android clipboard. */

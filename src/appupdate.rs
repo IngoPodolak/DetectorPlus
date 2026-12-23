@@ -22,7 +22,6 @@ use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
 /// Releases of the app (public GitHub repository).
 pub const REPO: &str = "IngoPodolak/DetectorPlus";
-pub const RELEASES_PAGE: &str = "https://github.com/IngoPodolak/DetectorPlus/releases/latest";
 /// Same name for every user, nothing personal in the request.
 const AGENT: &str = "DetectorPlus-Updater";
 
@@ -136,7 +135,7 @@ fn agent() -> ureq::Agent {
 fn net_err(e: ureq::Error) -> String {
     match e {
         ureq::Error::Status(404, _) => tr("Noch keine Version veröffentlicht.", "No version published yet.").into(),
-        ureq::Error::Status(403, _) | ureq::Error::Status(429, _) => tr("GitHub lässt gerade keine Abfrage zu – bitte später erneut versuchen.", "GitHub does not allow a request right now – please try again later.").into(),
+        ureq::Error::Status(403, _) | ureq::Error::Status(429, _) => tr("Der Update-Server lässt gerade keine Abfrage zu – bitte später erneut versuchen.", "The update server does not allow a request right now – please try again later.").into(),
         ureq::Error::Status(c, _) => trf!("Server antwortet mit Fehler {c}.", "The server responded with error {c}."),
         ureq::Error::Transport(t) => trf!("Keine Verbindung: {t}", "No connection: {t}"),
     }
@@ -340,7 +339,7 @@ pub fn install(release: &Release, progress: &AtomicU32) -> Result<Next, String> 
                 .unwrap_or(false);
             if ok {
                 let mut c = std::process::Command::new("flatpak-spawn");
-                c.args(["--host", "flatpak", "run", "io.github.ingopodolak.DetectorPlus"]);
+                c.args(["--host", "flatpak", "run", crate::APP_ID]);
                 Ok(Next::Restart(c))
             } else {
                 Ok(Next::Message(trf!("Die neue Version liegt in {}. Einmal im Terminal installieren: flatpak install --user --reinstall {}", "The new version is in {}. Install it once in a terminal: flatpak install --user --reinstall {}", host_file.display(), host_file.display())))
@@ -417,7 +416,7 @@ impl AppUpdate {
             return;
         }
         if r.asset.is_none() {
-            crate::cloud::open_url(RELEASES_PAGE);
+            self.msg = Some((tr("Für dieses System gibt es in der neuen Version kein passendes Paket.", "The new version has no package for this system.").into(), false));
             return;
         }
         self.progress.store(0, Relaxed);
@@ -541,9 +540,6 @@ impl AppUpdate {
             ui.horizontal_wrapped(|ui| {
                 if ui.add_enabled(self.check.is_none() && !self.busy(), egui::Button::new(tr("Nach Updates suchen", "Check for updates"))).clicked() {
                     self.start_check(&ctx);
-                }
-                if ui.button(tr("Download-Seite", "Download page")).clicked() {
-                    crate::cloud::open_url(RELEASES_PAGE);
                 }
             });
             let mut auto = self.auto;

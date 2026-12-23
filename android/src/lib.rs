@@ -30,6 +30,16 @@ fn copy_text(text: &str) {
     }
 }
 
+/// Links and saved files (manual PDFs): MainActivity.openUrl(target).
+fn open_url(target: &str) {
+    let (Some(vm), Some(class)) = (JVM.get(), ACTIVITY_CLASS.get()) else { return };
+    let Ok(env) = vm.attach_current_thread_permanently() else { return };
+    let Ok(jtext) = env.new_string(target) else { return };
+    if env.call_static_method(JClass::from(class.as_obj()), "openUrl", "(Ljava/lang/String;)V", &[jni::objects::JValue::Object(jtext.into())]).is_err() {
+        let _ = env.exception_clear();
+    }
+}
+
 /// App update: MainActivity.installApk(path) -> 1 installer open, 0 allow first.
 fn install_apk(path: &str) -> Result<bool, String> {
     let vm = JVM.get().ok_or("Java nicht bereit")?;
@@ -64,7 +74,7 @@ fn android_main(app: AndroidApp) {
 /// Called once from MainActivity.onCreate on the Java main thread, so the
 /// Bluetooth bridge finds the app's Java classes.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_io_github_ingopodolak_detectorplus_MainActivity_nativeInit(env: JNIEnv, class: JClass) {
+pub extern "system" fn Java_app_detectorplus_MainActivity_nativeInit(env: JNIEnv, class: JClass) {
     if let Ok(vm) = env.get_java_vm() {
         let _ = JVM.set(vm);
         detector_tool::set_ble_thread_start(attach_thread);
@@ -74,6 +84,7 @@ pub extern "system" fn Java_io_github_ingopodolak_detectorplus_MainActivity_nati
         detector_tool::set_apk_installer(install_apk);
         detector_tool::set_keep_screen_on(keep_screen_on);
         detector_tool::set_clipboard(copy_text);
+        detector_tool::set_opener(open_url);
     }
     if let Err(e) = jni_utils::init(&env) {
         eprintln!("Java-Hilfen fehlgeschlagen: {e}");
@@ -86,7 +97,7 @@ pub extern "system" fn Java_io_github_ingopodolak_detectorplus_MainActivity_nati
 
 /// The phone's language ("de-DE", "en-US" …).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_io_github_ingopodolak_detectorplus_MainActivity_nativeLanguage(env: JNIEnv, _class: JClass, tag: jni::objects::JString) {
+pub extern "system" fn Java_app_detectorplus_MainActivity_nativeLanguage(env: JNIEnv, _class: JClass, tag: jni::objects::JString) {
     if let Ok(s) = env.get_string(tag) {
         detector_tool::set_system_language(&String::from(s));
     }
@@ -94,12 +105,12 @@ pub extern "system" fn Java_io_github_ingopodolak_detectorplus_MainActivity_nati
 
 /// Status bar, navigation bar and keyboard sizes in pixels.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_io_github_ingopodolak_detectorplus_MainActivity_nativeInsets(_env: JNIEnv, _class: JClass, top: jint, bottom: jint, left: jint, right: jint) {
+pub extern "system" fn Java_app_detectorplus_MainActivity_nativeInsets(_env: JNIEnv, _class: JClass, top: jint, bottom: jint, left: jint, right: jint) {
     detector_tool::set_insets(top, bottom, left, right);
 }
 
 /// The phone switched between light and dark.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_io_github_ingopodolak_detectorplus_MainActivity_nativeNight(_env: JNIEnv, _class: JClass, night: jboolean) {
+pub extern "system" fn Java_app_detectorplus_MainActivity_nativeNight(_env: JNIEnv, _class: JClass, night: jboolean) {
     detector_tool::set_system_dark(night != 0);
 }

@@ -1,3 +1,12 @@
+**Neu in 1.2.1 / New in 1.2.1**
+- **Android:** Heruntergeladene Handbücher (PDF) öffnen sich jetzt in der PDF-App des Handys; auch
+  Website-, E-Mail- und Telefon-Links funktionieren. Die Handbücher kommen direkt von der Niko-Website.
+- Keine persönlichen Daten mehr in der App: neutraler App-Name `app.detectorplus` (Android) bzw.
+  `app.detectorplus.DetectorPlus` (Linux/Mac), keine Ordnerpfade und kein Link zur Download-Seite.
+  **Android einmalig:** die alte Detector+-App danach deinstallieren (sie gilt als andere App).
+- Darstellung: Universal-RC-Suche ohne überlappende Kopfzeile und nur mit BLE-IR-Adaptern; lange
+  Fortschrittstexte (z. B. DALI-Zonen) brechen um, statt die Seite zu verbreitern.
+
 **Neu in 1.2.0 / New in 1.2.0**
 - **Deutsch und English:** Die ganze App gibt es jetzt auch auf Englisch. Umschalten im Seitenmenü
   oder unter Info → „Sprache / Language“; „System“ folgt der Sprache des Geräts.
